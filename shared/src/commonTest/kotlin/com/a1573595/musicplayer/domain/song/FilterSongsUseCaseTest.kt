@@ -1,7 +1,8 @@
 package com.a1573595.musicplayer.domain.song
 
-import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class FilterSongsUseCaseTest {
     private val filterSongs = FilterSongsUseCase()
@@ -16,30 +17,30 @@ class FilterSongsUseCaseTest {
     fun emptyQuery_returnsAllSongsWithOriginalPositions() {
         val result = filterSongs(songs, "")
 
-        assertThat(result.songs).containsExactlyElementsIn(songs).inOrder()
-        assertThat(result.originalPositions).containsExactly(0, 1, 2).inOrder()
+        assertEquals(songs, result.songs)
+        assertEquals(listOf(0, 1, 2), result.originalPositions)
     }
 
     @Test
     fun query_matchesSongNameIgnoringCase() {
         val result = filterSongs(songs, "beat")
 
-        assertThat(result.songs).containsExactly(songs[1])
-        assertThat(result.originalPositions).containsExactly(1)
+        assertEquals(listOf(songs[1]), result.songs)
+        assertEquals(listOf(1), result.originalPositions)
     }
 
     @Test
     fun query_matchesAuthorIgnoringCase() {
         val result = filterSongs(songs, "metal")
 
-        assertThat(result.songs).containsExactly(songs[2])
-        assertThat(result.originalPositionAt(0)).isEqualTo(2)
+        assertEquals(listOf(songs[2]), result.songs)
+        assertEquals(2, result.originalPositionAt(0))
     }
 
     @Test
     fun originalPositionAt_returnsNullForInvalidFilteredIndex() {
         val result = filterSongs(songs, "hello")
 
-        assertThat(result.originalPositionAt(1)).isNull()
+        assertNull(result.originalPositionAt(1))
     }
 }

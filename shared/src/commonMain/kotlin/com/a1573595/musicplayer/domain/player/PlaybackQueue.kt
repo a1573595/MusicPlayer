@@ -18,8 +18,9 @@ class PlaybackQueue(
     fun currentSong(): Song? = items.getOrNull(currentIndex)
 
     fun replaceSongs(songs: List<Song>) {
+        val newIndexById = songs.indices.associateBy { songs[it].id }
+        currentIndex = items.drop(currentIndex).firstNotNullOfOrNull { newIndexById[it.id] } ?: 0
         items = songs.toList()
-        currentIndex = normalizeIndex(currentIndex)
     }
 
     fun addIfAbsent(song: Song): Boolean {

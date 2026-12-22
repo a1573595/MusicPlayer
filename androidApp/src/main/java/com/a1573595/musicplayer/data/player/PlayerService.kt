@@ -23,7 +23,6 @@ import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackEngine
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
 import com.a1573595.musicplayer.domain.song.Song
-import com.a1573595.musicplayer.domain.song.SongRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -93,7 +92,7 @@ class PlayerService : Service(), PropertyChangeListener {
     private val playbackEngine: PlaybackEngine = MediaPlayerPlaybackEngine()
     private val playbackQueue: PlaybackQueue = PlaybackQueue()
 
-    private lateinit var songRepository: SongRepository
+    private lateinit var songRepository: MediaStoreSongRepository
     private lateinit var notificationFactory: PlaybackNotificationFactory
     private lateinit var playbackCoordinator: PlaybackCoordinator
 

@@ -41,7 +41,7 @@ class MediaStoreSongRepository(
         songs
     }
 
-    override suspend fun findSong(id: String): Song? = withContext(ioDispatcher) {
+    suspend fun findSong(id: String): Song? = withContext(ioDispatcher) {
         val songUri = Uri.withAppendedPath(audioUri, id)
         findSongById(id, getSongTitle(songUri))
     }
