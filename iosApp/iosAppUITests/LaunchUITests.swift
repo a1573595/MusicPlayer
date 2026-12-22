@@ -4,12 +4,12 @@ import XCTest
 final class LaunchUITests: XCTestCase {
     private let expectsChinese = ProcessInfo.processInfo.environment["EXPECT_LANG"] == "zh"
 
-    func testLoadingDiscIsDescribedInTheDeviceLanguage() {
+    func testSearchHintIsInTheDeviceLanguage() {
         let app = XCUIApplication()
         app.launch()
 
-        let loading = app.descendants(matching: .any)["song_list_loading"]
-        XCTAssertTrue(loading.waitForExistence(timeout: 10))
-        XCTAssertEqual(loading.label, expectsChinese ? "正在讀取歌曲" : "Loading songs")
+        let hint = app.descendants(matching: .any)["song_search_bar_hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 10))
+        XCTAssertEqual(hint.label, expectsChinese ? "搜尋音樂" : "Search song")
     }
 }

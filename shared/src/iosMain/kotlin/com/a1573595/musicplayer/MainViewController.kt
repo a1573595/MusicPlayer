@@ -1,19 +1,29 @@
 package com.a1573595.musicplayer
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
-import com.a1573595.musicplayer.ui.LoadingDisc
-import com.a1573595.musicplayer.ui.grooveBackground
-import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.a1573595.musicplayer.ui.MusicPlayerApp
+import com.a1573595.musicplayer.ui.ProjectUrl
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 
-fun MainViewController(): UIViewController = ComposeUIViewController {
-    MusicPlayerTheme {
-        Box(Modifier.fillMaxSize().grooveBackground(), contentAlignment = Alignment.Center) {
-            LoadingDisc()
-        }
+fun MainViewController(): UIViewController {
+    if (player.state.value.songs == null) player.reloadSongs()
+
+    return ComposeUIViewController {
+        val message by appMessage.collectAsStateWithLifecycle()
+
+        MusicPlayerApp(
+            player = player,
+            onOpenProject = { openUrl(ProjectUrl) },
+            message = message,
+            onMessageShown = { appMessage.value = null }
+        )
     }
+}
+
+private fun openUrl(url: String) {
+    UIApplication.sharedApplication.openURL(NSURL(string = url), emptyMap<Any?, Any>(), null)
 }

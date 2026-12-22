@@ -5,10 +5,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -72,6 +76,25 @@ internal fun VinylDisc(angle: () -> Float, modifier: Modifier = Modifier) {
 
         drawCircle(colors.disc, (radius * 0.055f).coerceAtLeast(2.dp.toPx()))
     }
+}
+
+/** One turn a second. It stops where it is, and goes on from there. */
+@Composable
+internal fun rememberDiscAngle(isTurning: Boolean): () -> Float {
+    val angle = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isTurning) {
+        if (!isTurning) return@LaunchedEffect
+
+        val start = angle.floatValue
+        val startMillis = withInfiniteAnimationFrameMillis { it }
+        while (true) {
+            withInfiniteAnimationFrameMillis {
+                angle.floatValue = (start + (it - startMillis) % 1000 * 0.36f) % 360f
+            }
+        }
+    }
+    return angle::floatValue
 }
 
 @Composable

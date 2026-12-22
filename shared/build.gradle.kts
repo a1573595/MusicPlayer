@@ -33,6 +33,9 @@ kotlin {
         }
 
         withHostTest {}
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     sourceSets {
@@ -43,10 +46,29 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.navigation3.ui)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+        }
+        // Compose UI tests cannot run on the JVM, so commonTest cannot hold them.
+        iosTest {
+            kotlin.srcDir("src/uiTest/kotlin")
+            dependencies {
+                implementation(libs.compose.ui.test)
+                implementation(libs.navigationevent.compose)
+            }
+        }
+        getByName("androidDeviceTest") {
+            kotlin.srcDir("src/uiTest/kotlin")
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.compose.ui.test)
+                implementation(libs.compose.ui.test.manifest)
+                implementation(libs.navigationevent.compose)
+                implementation(libs.androidx.test.runner)
+            }
         }
     }
 }

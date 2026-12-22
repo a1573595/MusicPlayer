@@ -9,9 +9,11 @@ import com.a1573595.musicplayer.data.song.IosSongRepository
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
 import com.a1573595.musicplayer.resources.Res
+import com.a1573595.musicplayer.resources.no_song_found
 import com.a1573595.musicplayer.resources.unknown
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -23,6 +25,9 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 
 private val scope = MainScope()
 
+/** Shown inside the app, because iOS has no toasts. */
+internal val appMessage = MutableStateFlow<String?>(null)
+
 /** The only player of the app: a rebuilt screen must not start a second one. */
 val player: PlaybackCoordinator by lazy {
     val importedSongFiles = ImportedSongFiles()
@@ -33,7 +38,9 @@ val player: PlaybackCoordinator by lazy {
         songRepository = IosSongRepository(importedSongFiles) { getString(Res.string.unknown) },
         scope = scope,
         onPlaybackStart = {},
-        onPlaybackUnavailable = {}
+        onPlaybackUnavailable = {
+            scope.launch { appMessage.value = getString(Res.string.no_song_found) }
+        }
     ).also {
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
         addRemoteCommands(it)

@@ -1,0 +1,109 @@
+package com.a1573595.musicplayer.ui
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
+import com.a1573595.musicplayer.domain.song.FilterSongsUseCase
+import com.a1573595.musicplayer.ui.playsong.PlaySongScreen
+import com.a1573595.musicplayer.ui.songlist.BottomMiniPlayer
+import com.a1573595.musicplayer.ui.songlist.SongListScreen
+import com.a1573595.musicplayer.ui.songlist.rememberListEntrance
+import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
+
+const val ProjectUrl = "https://github.com/a1573595/MusicPlayer"
+
+private const val TransitionMillis = 1000
+private val Decelerate = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+
+private data object SongListKey
+private data object PlaySongKey
+
+/** What the content keeps clear of. The keyboard is left out: only the song list avoids it. */
+internal val WindowInsets.Companion.screenInsets: WindowInsets
+    @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/** @param onImport null where songs cannot be imported, which removes the import buttons. */
+@Composable
+fun MusicPlayerApp(
+    player: PlaybackCoordinator,
+    onOpenProject: () -> Unit,
+    onImport: (() -> Unit)? = null,
+    message: String? = null,
+    onMessageShown: () -> Unit = {}
+) {
+    val state by player.state.collectAsStateWithLifecycle()
+    var showPlayer by rememberSaveable { mutableStateOf(false) }
+    val query = rememberTextFieldState()
+    val filterSongs = remember { FilterSongsUseCase() }
+    val keyword = query.text.toString()
+    val filteredSongs = remember(state.songs, keyword) { filterSongs(state.songs.orEmpty(), keyword) }
+    val listState = rememberLazyListState()
+    val entrance = rememberListEntrance(hasSongs = !state.songs.isNullOrEmpty())
+    val discAngle = rememberDiscAngle(isTurning = state.isPlaying)
+
+    MusicPlayerTheme {
+        Box(Modifier.fillMaxSize().grooveBackground()) {
+            NavDisplay(
+                backStack = if (showPlayer) listOf(SongListKey, PlaySongKey) else listOf(SongListKey),
+                onBack = { showPlayer = false },
+                transitionSpec = { crossfade() },
+                popTransitionSpec = { crossfade() },
+                predictivePopTransitionSpec = { crossfade() },
+                entryProvider = entryProvider {
+                    entry<SongListKey> {
+                        SongListScreen(
+                            state = state,
+                            filteredSongs = filteredSongs,
+                            query = query,
+                            listState = listState,
+                            entrance = entrance,
+                            onSongClick = player::play,
+                            onOpenProject = onOpenProject,
+                            onImport = onImport
+                        ) {
+                            state.currentSong?.let { song ->
+                                BottomMiniPlayer(
+                                    song = song,
+                                    isPlaying = state.isPlaying,
+                                    discAngle = discAngle,
+                                    onPlayPause = player::togglePlay,
+                                    onOpen = { showPlayer = true }
+                                )
+                            }
+                        }
+                    }
+                    entry<PlaySongKey> {
+                        PlaySongScreen(discAngle = discAngle, onBack = { showPlayer = false })
+                    }
+                }
+            )
+            AppMessage(message, onMessageShown, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+private fun crossfade() =
+    fadeIn(tween(TransitionMillis, easing = Decelerate)) togetherWith
+        fadeOut(tween(TransitionMillis, easing = Decelerate))
