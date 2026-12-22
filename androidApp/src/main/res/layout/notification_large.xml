@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="8dp"
-    tools:viewBindingIgnore="true">
+    android:padding="8dp">
 
     <ImageView
         android:id="@+id/imageView"
@@ -17,8 +15,8 @@
         android:layout_marginTop="8dp"
         android:layout_marginEnd="8dp"
         android:layout_marginBottom="8dp"
-        android:src="@drawable/ic_disc"
-        app:tint="@color/colorTitleBlack" />
+        android:contentDescription="@null"
+        android:src="@drawable/ic_disc" />
 
     <TextView
         android:id="@+id/tv_name"
@@ -29,7 +27,7 @@
         android:ellipsize="end"
         android:singleLine="true"
         android:textAlignment="center"
-        android:textColor="@color/colorTitleBlack"
+        android:textColor="@color/colorText"
         android:textSize="@dimen/text_medium"
         tools:text="Hello" />
 
@@ -49,25 +47,31 @@
             android:layout_width="0dp"
             android:layout_height="24dp"
             android:layout_weight="1"
+            android:contentDescription="@string/previous"
             android:rotation="180"
             android:src="@drawable/ic_next"
-            app:tint="@color/colorTitleBlack" />
+            android:tint="@color/colorText"
+            tools:ignore="UseAppTint" />
 
         <ImageView
             android:id="@+id/img_play"
             android:layout_width="0dp"
             android:layout_height="30dp"
             android:layout_weight="1"
+            android:contentDescription="@string/play"
             android:src="@drawable/ic_play"
-            app:tint="@color/colorTitleBlack" />
+            android:tint="@color/colorAccent"
+            tools:ignore="UseAppTint" />
 
         <ImageView
             android:id="@+id/img_next"
             android:layout_width="0dp"
             android:layout_height="24dp"
             android:layout_weight="1"
+            android:contentDescription="@string/next"
             android:src="@drawable/ic_next"
-            app:tint="@color/colorTitleBlack" />
+            android:tint="@color/colorText"
+            tools:ignore="UseAppTint" />
     </LinearLayout>
 
     <ImageView
@@ -79,6 +83,8 @@
         android:layout_alignParentEnd="true"
         android:layout_marginEnd="8dp"
         android:layout_marginBottom="-8dp"
+        android:contentDescription="@string/close_player"
         android:src="@drawable/ic_cross"
-        app:tint="@color/colorTitleBlack" />
+        android:tint="@color/colorText"
+        tools:ignore="UseAppTint" />
 </RelativeLayout>

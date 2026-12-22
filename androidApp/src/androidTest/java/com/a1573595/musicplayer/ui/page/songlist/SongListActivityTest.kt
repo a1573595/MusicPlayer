@@ -15,11 +15,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.TestAudioFile
-import com.a1573595.musicplayer.e2ePermissions
+import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitForActivity
@@ -31,7 +30,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 private const val SearchInput = "song_search_bar_input"
@@ -46,11 +44,8 @@ private const val RepeatOn = "play_song_repeat_button.on"
 
 @RunWith(AndroidJUnit4::class)
 class SongListActivityTest {
-    private val composeRule = createEmptyComposeRule()
-
     @get:Rule
-    val rules: RuleChain =
-        RuleChain.outerRule(GrantPermissionRule.grant(*e2ePermissions())).around(composeRule)
+    val composeRule = createEmptyComposeRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as PlayerApplication
@@ -61,6 +56,7 @@ class SongListActivityTest {
 
     @Before
     fun setUp() {
+        instrumentation.grantE2EPermissions()
         app.stopPlayerServiceForE2E()
         composeRule.mainClock.autoAdvance = false
     }

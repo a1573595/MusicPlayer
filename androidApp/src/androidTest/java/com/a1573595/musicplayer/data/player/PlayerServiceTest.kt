@@ -3,18 +3,17 @@ package com.a1573595.musicplayer.data.player
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.app.NotificationManager
 import android.content.Context
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.domain.song.Song
-import com.a1573595.musicplayer.e2ePermissions
+import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
@@ -23,15 +22,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PlayerServiceTest {
-    @get:Rule
-    val permissions: GrantPermissionRule = GrantPermissionRule.grant(*e2ePermissions())
-
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as PlayerApplication
     private val state get() = app.player.state.value
@@ -41,6 +36,7 @@ class PlayerServiceTest {
 
     @Before
     fun setUp() {
+        instrumentation.grantE2EPermissions()
         app.stopPlayerServiceForE2E()
         waitUntil("the previous service to stop") { serviceRecord().isEmpty() }
     }
@@ -152,17 +148,11 @@ class PlayerServiceTest {
             ?.notification?.extras?.getString(NotificationCompat.EXTRA_TITLE)
     }
 
-    private fun serviceRecord(): String {
-        val output = instrumentation.uiAutomation.executeShellCommand(
-            "dumpsys activity services ${app.packageName}/${PlayerService::class.java.name}"
-        )
-
-        return ParcelFileDescriptor.AutoCloseInputStream(output)
-            .bufferedReader()
-            .use { it.readText() }
+    private fun serviceRecord(): String =
+        instrumentation
+            .shell("dumpsys activity services ${app.packageName}/${PlayerService::class.java.name}")
             .takeIf { it.contains("ServiceRecord{") }
             .orEmpty()
-    }
 
     private companion object {
         const val SETTLE_MILLIS = 1_000L

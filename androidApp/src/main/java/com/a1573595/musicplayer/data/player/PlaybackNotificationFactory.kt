@@ -25,10 +25,10 @@ class PlaybackNotificationFactory(
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             PlayerService.CHANNEL_ID_MUSIC,
-            PlayerService.CHANNEL_NAME_MUSIC,
+            context.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_LOW
         )
-        channel.description = "Music player"
+        channel.description = context.getString(R.string.notification_channel_description)
         notificationManager.createNotificationChannel(channel)
     }
 
@@ -42,6 +42,14 @@ class PlaybackNotificationFactory(
                 R.id.img_play,
                 if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
             )
+            // The system would read the layout's own texts in its language, not in the app's.
+            setContentDescription(R.id.img_previous, context.getString(R.string.previous))
+            setContentDescription(
+                R.id.img_play,
+                context.getString(if (isPlaying) R.string.pause else R.string.play)
+            )
+            setContentDescription(R.id.img_next, context.getString(R.string.next))
+            setContentDescription(R.id.img_cancel, context.getString(R.string.close_player))
             setOnClickPendingIntent(R.id.img_previous, controlIntent(PlayerService.NOTIFICATION_PREVIOUS))
             setOnClickPendingIntent(R.id.img_play, controlIntent(PlayerService.NOTIFICATION_PLAY))
             setOnClickPendingIntent(R.id.img_next, controlIntent(PlayerService.NOTIFICATION_NEXT))

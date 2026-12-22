@@ -6,10 +6,13 @@
     <string name="pause">Pause</string>
     <string name="previous">Previous</string>
     <string name="next">Next</string>
+    <string name="close_player">Close player</string>
+    <string name="notification_channel_name">Music</string>
+    <string name="notification_channel_description">Music player</string>
 
     <string name="agree">Agree</string>
     <string name="disagree">Disagree</string>
-    <string name="found_new_song">Fond new song</string>
+    <string name="found_new_song">Found new song</string>
     <string name="need_permission_to_access">Need permission to access music.</string>
     <string name="no_song_found">No song found</string>
     <string name="permission_requirement">Permission requirement</string>

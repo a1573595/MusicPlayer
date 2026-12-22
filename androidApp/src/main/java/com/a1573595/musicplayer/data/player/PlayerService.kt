@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 class PlayerService : Service() {
     companion object {
         const val CHANNEL_ID_MUSIC = "app.MUSIC"
-        const val CHANNEL_NAME_MUSIC = "Music"
         const val NOTIFICATION_ID_MUSIC = 101
 
         const val BROADCAST_ID_MUSIC = 201
