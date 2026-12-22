@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +47,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.domain.song.FilteredSongs
 import com.a1573595.musicplayer.resources.Res
@@ -64,6 +65,10 @@ import kotlin.math.roundToInt
 
 private val MessageAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.16f)
 
+/**
+ * @param insets what the content keeps clear of, on the sides where the screen touches the window's edge.
+ * @param messageClearance the height at the bottom that messages stay out of, below a horizontal fold.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SongListScreen(
@@ -72,6 +77,8 @@ internal fun SongListScreen(
     query: TextFieldState,
     listState: LazyListState,
     entrance: ListEntrance,
+    insets: WindowInsets,
+    messageClearance: Dp,
     onSongClick: (position: Int) -> Unit,
     onOpenProject: () -> Unit,
     onImport: (() -> Unit)?,
@@ -98,7 +105,7 @@ internal fun SongListScreen(
     ) {
         Column(
             Modifier.windowInsetsPadding(
-                WindowInsets.screenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+                insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
             )
         ) {
             SongSearchBar(
@@ -110,12 +117,12 @@ internal fun SongListScreen(
 
             when {
                 state.songs == null -> if (state.isLoading) {
-                    Message { LoadingDisc() }
+                    Message(messageClearance) { LoadingDisc() }
                 }
 
-                state.songs.isEmpty() -> Message { NoSongs(onImport) }
+                state.songs.isEmpty() -> Message(messageClearance) { NoSongs(onImport) }
 
-                filteredSongs.songs.isEmpty() -> Message {
+                filteredSongs.songs.isEmpty() -> Message(messageClearance) {
                     Text(
                         text = stringResource(Res.string.no_matching_songs),
                         style = MaterialTheme.typography.titleMedium,
@@ -158,8 +165,15 @@ internal fun SongListScreen(
 }
 
 @Composable
-private fun Message(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = MessageAlignment) { content() }
+private fun Message(clearance: Dp, content: @Composable () -> Unit) {
+    val keyboard = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+
+    Box(
+        contentAlignment = MessageAlignment,
+        modifier = Modifier.fillMaxSize().padding(bottom = max(clearance, keyboard))
+    ) {
+        content()
+    }
 }
 
 @Composable

@@ -90,14 +90,24 @@ class PlaySongScreenTest {
     fun evenLargerFont_shrinksTheDisc_beforeAnyControl() =
         largeFontKeepsEveryControlWhole(DpSize(600.dp, 480.dp), 3f)
 
-    private fun largeFontKeepsEveryControlWhole(size: DpSize, fontScale: Float) {
-        var normalTime = Rect.Zero
+    @Test
+    fun windowTooNarrowForTheDiscBesideTheControls_keepsEveryControlWhole() {
+        val size = DpSize(400.dp, 440.dp)
         appTest(size = size) {
             openPlayer()
+            assertControlsAreWholeAndInOrder(size)
+        }
+    }
+
+    private fun largeFontKeepsEveryControlWhole(size: DpSize, fontScale: Float) {
+        val isSideBySide = size.width >= 600.dp
+        var normalTime = Rect.Zero
+        appTest(size = size) {
+            if (!isSideBySide) openPlayer()
             normalTime = bounds(TestTags.TrackProgress)
         }
         appTest(size = size, fontScale = fontScale) {
-            openPlayer()
+            if (!isSideBySide) openPlayer()
 
             assertControlsAreWholeAndInOrder(size)
             assertTrue(bounds(TestTags.PlayerDisc).bottom <= bounds(TestTags.TrackTitle).top)

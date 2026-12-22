@@ -5,25 +5,37 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -45,6 +57,9 @@ internal val WindowInsets.Companion.screenInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /**
+ * Shows the song list and the player side by side in a wide window, and one at a time in any other.
+ *
+ * @param fold the hinge while the device is half open, in dp from the window's top left corner.
  * @param onImport null where songs cannot be imported, which removes the import buttons.
  * @param homeRequests a count that returns to the song list each time it grows.
  * @param duringTransition composed only while one screen turns into the other. Use it to block the
@@ -54,6 +69,7 @@ internal val WindowInsets.Companion.screenInsets: WindowInsets
 fun MusicPlayerApp(
     player: PlaybackCoordinator,
     onOpenProject: () -> Unit,
+    fold: Fold? = null,
     onImport: (() -> Unit)? = null,
     message: String? = null,
     onMessageShown: () -> Unit = {},
@@ -78,11 +94,54 @@ fun MusicPlayerApp(
     LaunchedEffect(homeRequests) {
         if (homeRequests > 0) showPlayer = false
     }
-    LaunchedEffect(showPlayer) { onStatusBarHidden(showPlayer) }
 
     MusicPlayerTheme {
-        Box(Modifier.fillMaxSize().grooveBackground()) {
-            SharedTransitionLayout {
+        BoxWithConstraints(Modifier.fillMaxSize().grooveBackground().then(remember { stateReadingModifier() })) {
+            val insets = WindowInsets.screenInsets
+            val verticalInsets = insets.only(WindowInsetsSides.Vertical).asPaddingValues()
+            val layout = WindowLayout(
+                size = DpSize(maxWidth, maxHeight),
+                playerHeight = maxHeight - verticalInsets.calculateTopPadding() - verticalInsets.calculateBottomPadding(),
+                fold = fold
+            )
+            val isPlayerAlone = showPlayer && !layout.isSideBySide
+            LaunchedEffect(isPlayerAlone) { onStatusBarHidden(isPlayerAlone) }
+
+            val songList = @Composable { listInsets: WindowInsets, bottomBar: @Composable () -> Unit ->
+                SongListScreen(
+                    state = state,
+                    filteredSongs = filteredSongs,
+                    query = query,
+                    listState = listState,
+                    entrance = entrance,
+                    insets = listInsets,
+                    messageClearance = layout.horizontalFold?.let { maxHeight - it.top } ?: 0.dp,
+                    onSongClick = player::play,
+                    onOpenProject = onOpenProject,
+                    onImport = onImport,
+                    bottomBar = bottomBar
+                )
+            }
+
+            if (layout.isSideBySide) {
+                Box(Modifier.width(layout.listWidth).align(AbsoluteAlignment.TopLeft)) {
+                    songList(insets.only(WindowInsetsSides.Left + WindowInsetsSides.Vertical)) {}
+                }
+                if (layout.verticalFold == null) {
+                    VerticalDivider(
+                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = layout.listWidth)
+                    )
+                }
+                PlaySongScreen(
+                    player = player,
+                    state = state,
+                    discAngle = discAngle,
+                    insets = insets.only(WindowInsetsSides.Right + WindowInsetsSides.Vertical),
+                    fold = layout.horizontalFold,
+                    onBack = null,
+                    modifier = Modifier.width(layout.playerWidth).align(AbsoluteAlignment.TopRight)
+                )
+            } else SharedTransitionLayout {
                 CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                     NavDisplay(
                         backStack = if (showPlayer) listOf(SongListKey, PlaySongKey) else listOf(SongListKey),
@@ -93,16 +152,7 @@ fun MusicPlayerApp(
                         predictivePopTransitionSpec = { crossfade() },
                         entryProvider = entryProvider {
                             entry<SongListKey> {
-                                SongListScreen(
-                                    state = state,
-                                    filteredSongs = filteredSongs,
-                                    query = query,
-                                    listState = listState,
-                                    entrance = entrance,
-                                    onSongClick = player::play,
-                                    onOpenProject = onOpenProject,
-                                    onImport = onImport
-                                ) {
+                                songList(insets) {
                                     state.currentSong?.let { song ->
                                         BottomMiniPlayer(
                                             song = song,
@@ -115,7 +165,14 @@ fun MusicPlayerApp(
                                 }
                             }
                             entry<PlaySongKey> {
-                                PlaySongScreen(player, state, discAngle, onBack = { showPlayer = false })
+                                PlaySongScreen(
+                                    player = player,
+                                    state = state,
+                                    discAngle = discAngle,
+                                    insets = insets,
+                                    fold = layout.horizontalFold,
+                                    onBack = { showPlayer = false }
+                                )
                             }
                         }
                     )
@@ -124,6 +181,19 @@ fun MusicPlayerApp(
             }
             AppMessage(message, onMessageShown, Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
+
+/**
+ * Compose 1.13.0 stops measuring again on state changes once every node that reads state while measuring is
+ * replaced within one measurement, as a change of layout does. This one stays.
+ */
+private fun stateReadingModifier(): Modifier {
+    val state = mutableIntStateOf(0)
+    return Modifier.layout { measurable, constraints ->
+        state.intValue
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 }
 

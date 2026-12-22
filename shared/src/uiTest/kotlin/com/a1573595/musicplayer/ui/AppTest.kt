@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -38,6 +42,12 @@ internal val PhoneLandscape = DpSize(874.dp, 402.dp)
 /** The area that [appTest] gives to the app. */
 internal const val WindowTag = "test_window"
 
+/** A window that can change while the test runs, up to the size of [room]. */
+internal class TestWindow(size: DpSize, fold: Fold? = null, val room: DpSize = size) {
+    var size by mutableStateOf(size)
+    var fold by mutableStateOf(fold)
+}
+
 /**
  * Runs the whole app on a [TestPlayer] in a window of the given [size].
  *
@@ -48,10 +58,12 @@ internal const val WindowTag = "test_window"
 internal fun appTest(
     player: TestPlayer = TestPlayer(),
     size: DpSize = PhonePortrait,
+    window: TestWindow = TestWindow(size),
     fontScale: Float = 1f,
     back: DirectNavigationEventInput = DirectNavigationEventInput(),
     blocksBack: Boolean = true,
     homeRequests: () -> Int = { 0 },
+    onStatusBarHidden: (Boolean) -> Unit = {},
     onOpenProject: () -> Unit = {},
     onImport: (() -> Unit)? = null,
     test: ComposeUiTest.(TestPlayer) -> Unit
@@ -63,11 +75,13 @@ internal fun appTest(
 
     setContent {
         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dispatcherOwner) {
-            Window(size, fontScale) {
+            Window(window, fontScale) {
                 MusicPlayerApp(
                     player = player.player,
                     onOpenProject = onOpenProject,
+                    fold = window.fold,
                     onImport = onImport,
+                    onStatusBarHidden = onStatusBarHidden,
                     homeRequests = homeRequests(),
                     duringTransition = { if (blocksBack) IgnoreBack() }
                 )
@@ -79,16 +93,20 @@ internal fun appTest(
 
 /**
  * The same on every device: without system bars, and with a lower density where the device is smaller
- * than [size], so that everything can be touched.
+ * than the window's room, so that everything can be touched.
  */
 @Composable
-private fun Window(size: DpSize, fontScale: Float, content: @Composable () -> Unit) = BoxWithConstraints {
-    val fit = minOf(1f, maxWidth / size.width, maxHeight / size.height)
+internal fun Window(
+    window: TestWindow,
+    fontScale: Float = 1f,
+    content: @Composable () -> Unit
+) = BoxWithConstraints {
+    val fit = minOf(1f, maxWidth / window.room.width, maxHeight / window.room.height)
     // Quarter steps, so that a size does not lose a fraction of a dp when it is rounded to pixels.
     val density = floor(LocalDensity.current.density * fit * 4) / 4
 
     CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-        Box(Modifier.size(size).consumeWindowInsets(WindowInsets.screenInsets).testTag(WindowTag)) { content() }
+        Box(Modifier.size(window.size).consumeWindowInsets(WindowInsets.screenInsets).testTag(WindowTag)) { content() }
     }
 }
 
@@ -108,6 +126,15 @@ internal fun ComposeUiTest.bounds(tag: String): Rect = node(tag).fetchSemanticsN
     Rect(it.positionInRoot, it.size.toSize())
 }
 
+/** [bounds] in dp from the corner of the window. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.dpBounds(tag: String, window: TestWindow): DpRect {
+    val outer = bounds(WindowTag)
+    val dp = outer.width / window.size.width.value
+    val inner = bounds(tag).translate(-outer.topLeft)
+    return DpRect((inner.left / dp).dp, (inner.top / dp).dp, (inner.right / dp).dp, (inner.bottom / dp).dp)
+}
+
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openPlayer() {
     node(TestTags.MiniPlayer).performClick()
@@ -124,5 +151,14 @@ internal fun ComposeUiTest.assertOnPlayer() {
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.assertOnList() {
     assertCount(1, TestTags.MiniPlayer)
+    assertCount(0, TestTags.BackButton)
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.assertSideBySide() {
+    assertCount(1, TestTags.SearchInput)
+    assertCount(1, TestTags.PlayerDisc)
+    assertCount(1, TestTags.SeekBar)
+    assertCount(0, TestTags.MiniPlayer)
     assertCount(0, TestTags.BackButton)
 }

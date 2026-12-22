@@ -172,7 +172,7 @@ class NavigationTest {
         setContent {
             test?.let {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
-                    MusicPlayerApp(it.player, onOpenProject = {})
+                    Window(TestWindow(PhonePortrait)) { MusicPlayerApp(it.player, onOpenProject = {}) }
                 }
             }
         }

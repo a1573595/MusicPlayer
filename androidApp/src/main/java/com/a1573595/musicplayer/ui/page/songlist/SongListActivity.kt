@@ -35,6 +35,7 @@ import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.ui.MusicPlayerApp
 import com.a1573595.musicplayer.ui.PermissionDialog
 import com.a1573595.musicplayer.ui.ProjectUrl
+import com.a1573595.musicplayer.ui.halfOpenFold
 import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
 
 private const val ExitIntervalMillis = 2_000L
@@ -74,6 +75,7 @@ class SongListActivity : ComponentActivity() {
                 MusicPlayerApp(
                     player = player,
                     onOpenProject = { openInBrowser(ProjectUrl) },
+                    fold = halfOpenFold(this@SongListActivity),
                     onStatusBarHidden = ::setStatusBarHidden,
                     homeRequests = homeRequests,
                     duringTransition = { BackHandler {} }

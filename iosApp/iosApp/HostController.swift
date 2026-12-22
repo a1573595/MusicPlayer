@@ -21,4 +21,16 @@ final class HostController: UIViewController {
         view.addSubview(content.view)
         content.didMove(toParent: self)
     }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        guard #available(iOS 27.1, *) else { return }
+        let folds = view.reservedRegions(kind: .division, options: .includeInactive)
+        if let fold = folds.first(where: \.isActive)?.frame {
+            MainViewControllerKt.showFold(left: fold.minX, top: fold.minY, right: fold.maxX, bottom: fold.maxY)
+        } else {
+            MainViewControllerKt.removeFold()
+        }
+    }
 }

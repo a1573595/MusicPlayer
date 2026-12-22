@@ -1,13 +1,29 @@
 package com.a1573595.musicplayer
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.a1573595.musicplayer.ui.Fold
 import com.a1573595.musicplayer.ui.MusicPlayerApp
 import com.a1573595.musicplayer.ui.ProjectUrl
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+
+private var fold by mutableStateOf<Fold?>(null)
+
+/** Tells the UI where the hinge is while the device is half open, in points from the window's corner. */
+fun showFold(left: Double, top: Double, right: Double, bottom: Double) {
+    fold = Fold(DpRect(left.dp, top.dp, right.dp, bottom.dp), isVertical = bottom - top > right - left)
+}
+
+fun removeFold() {
+    fold = null
+}
 
 fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController {
     if (player.state.value.songs == null) player.reloadSongs()
@@ -18,6 +34,7 @@ fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController {
         MusicPlayerApp(
             player = player,
             onOpenProject = { openUrl(ProjectUrl) },
+            fold = fold,
             message = message,
             onMessageShown = { appMessage.value = null },
             onStatusBarHidden = onStatusBarHidden
