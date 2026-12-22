@@ -1,27 +1,28 @@
 package com.a1573595.musicplayer.data.player
 
+import android.content.ContentResolver
 import android.media.MediaPlayer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import com.a1573595.musicplayer.domain.player.EngineEvent
 import com.a1573595.musicplayer.domain.player.PlaybackEngine
-import com.a1573595.musicplayer.domain.player.PlaybackEngine.Companion.ACTION_COMPLETE
-import com.a1573595.musicplayer.domain.player.PlaybackEngine.Companion.ACTION_PAUSE
-import com.a1573595.musicplayer.domain.player.PlaybackEngine.Companion.ACTION_PLAY
-import com.a1573595.musicplayer.domain.player.PlaybackEngine.Companion.ACTION_STOP
+import com.a1573595.musicplayer.domain.song.Song
 import timber.log.Timber
-import java.beans.PropertyChangeListener
-import java.beans.PropertyChangeSupport
-import java.io.FileDescriptor
 
-class MediaPlayerPlaybackEngine : PlaybackEngine {
+class MediaPlayerPlaybackEngine(
+    private val contentResolver: ContentResolver,
+    private val onEvent: (EngineEvent) -> Unit
+) : PlaybackEngine {
     private enum class State {
         IDLE,
         PREPARING,
         PLAYING,
-        PAUSED,
-        RELEASED
+        PAUSED
     }
 
     private val mediaPlayer: MediaPlayer = MediaPlayer()
-    private val changeSupport = PropertyChangeSupport(this)
+    private var audioFile: ParcelFileDescriptor? = null
     private var state: State = State.IDLE
     private var resumePositionMs: Int = 0
 
@@ -41,30 +42,25 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
         setListen()
     }
 
-    override fun addObserver(listener: PropertyChangeListener) {
-        changeSupport.addPropertyChangeListener(listener)
-    }
-
-    override fun removeObserver(listener: PropertyChangeListener) {
-        changeSupport.removePropertyChangeListener(listener)
-    }
-
-    override fun notifyChanged(event: String) {
-        Timber.i("notifyChanged  $event")
-        changeSupport.firePropertyChange(event, null, event)
-    }
-
-    override fun play(fd: FileDescriptor): Boolean {
-        if (state == State.RELEASED) {
-            return false
+    override fun open(song: Song): Boolean {
+        val songUri = Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id)
+        audioFile = try {
+            contentResolver.openFileDescriptor(songUri, "r")
+        } catch (e: Exception) {
+            Timber.e(e)
+            null
         }
 
+        return audioFile != null
+    }
+
+    override fun play(): Boolean {
         return try {
             if (state == State.PLAYING || state == State.PAUSED) {
                 mediaPlayer.stop()
             }
             mediaPlayer.reset()
-            mediaPlayer.setDataSource(fd)
+            audioFile?.use { mediaPlayer.setDataSource(it.fileDescriptor) }
             state = State.PREPARING
             mediaPlayer.prepareAsync()
             true
@@ -72,7 +68,6 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
             Timber.e(e)
             state = State.IDLE
             resumePositionMs = 0
-            notifyChanged(ACTION_STOP)
             false
         }
     }
@@ -87,7 +82,7 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
                 Timber.e(e)
                 state = State.IDLE
                 resumePositionMs = 0
-                notifyChanged(ACTION_STOP)
+                onEvent(EngineEvent.Stopped)
             }
         }
     }
@@ -101,23 +96,11 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
             }
 
             state = State.PAUSED
-            notifyChanged(ACTION_PAUSE)
+            onEvent(EngineEvent.Paused)
         } else if (state == State.PREPARING) {
             state = State.PAUSED
-            notifyChanged(ACTION_PAUSE)
+            onEvent(EngineEvent.Paused)
         }
-    }
-
-    override fun release() {
-        if (state == State.RELEASED) {
-            return
-        }
-
-        mediaPlayer.setOnPreparedListener(null)
-        mediaPlayer.setOnCompletionListener(null)
-        mediaPlayer.setOnErrorListener(null)
-        mediaPlayer.release()
-        state = State.RELEASED
     }
 
     private fun setListen() {
@@ -134,13 +117,13 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
             mediaPlayer.seekTo(resumePositionMs)
             mediaPlayer.start()
             state = State.PLAYING
-            notifyChanged(ACTION_PLAY)
+            onEvent(EngineEvent.Started)
         }
 
         mediaPlayer.setOnCompletionListener {
             state = State.IDLE
             resumePositionMs = 0
-            notifyChanged(ACTION_COMPLETE)
+            onEvent(EngineEvent.Completed)
         }
 
         mediaPlayer.setOnErrorListener { mp, what, extra ->
@@ -148,7 +131,7 @@ class MediaPlayerPlaybackEngine : PlaybackEngine {
             Timber.e("MediaPlayer error type:$what, code:$extra, currentPosition:$currentPosition")
             state = State.IDLE
             resumePositionMs = 0
-            notifyChanged(ACTION_STOP)
+            onEvent(EngineEvent.Stopped)
             return@setOnErrorListener true
         }
     }

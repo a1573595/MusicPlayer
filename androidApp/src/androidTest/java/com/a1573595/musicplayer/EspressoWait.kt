@@ -20,6 +20,17 @@ const val E2E_TEST_TIMEOUT_MILLIS = 30_000L
 
 private const val E2E_POLL_INTERVAL_MILLIS = 50L
 
+fun waitUntil(description: String, condition: () -> Boolean) {
+    val deadline = SystemClock.elapsedRealtime() + E2E_WAIT_TIMEOUT_MILLIS
+
+    do {
+        if (condition()) return
+        SystemClock.sleep(E2E_POLL_INTERVAL_MILLIS)
+    } while (SystemClock.elapsedRealtime() < deadline)
+
+    throw AssertionError("Timed out waiting for $description")
+}
+
 fun waitUntil(
     matcher: Matcher<View>,
     timeoutMillis: Long = E2E_WAIT_TIMEOUT_MILLIS

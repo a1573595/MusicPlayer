@@ -2,12 +2,18 @@ package com.a1573595.musicplayer.ui.page.songlist
 
 import android.content.Context
 import android.view.View
-import com.a1573595.musicplayer.FakePlaybackController
+import com.a1573595.musicplayer.FakePlaybackEngine
+import com.a1573595.musicplayer.FakeSongRepository
+import com.a1573595.musicplayer.createPlayer
+import com.a1573595.musicplayer.domain.player.EngineEvent
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.song.Song
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -21,56 +27,66 @@ class SongListPresenterTest {
     )
 
     @Test
-    fun setPlaybackController_loadsSongsAndRendersList() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+    fun setPlayer_loadsSongsAndRendersList() = runTest {
         val view = RecordingSongListView()
-        val player = FakePlaybackController(songs = songs)
-        val presenter = SongListPresenter(
-            view = view,
-            scope = TestScope(dispatcher),
-            mainDispatcher = dispatcher
-        )
+        val repository = FakeSongRepository(songs)
+        val player = createPlayer(songRepository = repository, scope = this)
 
-        presenter.setPlaybackController(player)
-        advanceUntilIdle()
+        startPresenter(view, player)
 
-        assertThat(player.readSongCalls).isEqualTo(1)
+        assertThat(repository.loadCalls).isEqualTo(1)
         assertThat(view.loadingEvents).containsExactly("show", "stop").inOrder()
         assertThat(view.renderedSongs).containsExactlyElementsIn(songs).inOrder()
         assertThat(view.updatedSongState).isEqualTo(songs.first() to false)
     }
 
     @Test
-    fun setPlaybackController_loadsSongsWithInitialFilterKey() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+    fun setPlayer_loadsSongsWithInitialFilterKey() = runTest {
         val view = RecordingSongListView()
-        val player = FakePlaybackController(songs = songs)
-        val presenter = SongListPresenter(
-            view = view,
-            scope = TestScope(dispatcher),
-            mainDispatcher = dispatcher
-        )
+        val repository = FakeSongRepository(songs)
+        val player = createPlayer(songRepository = repository, scope = this)
 
-        presenter.setPlaybackController(player, initialFilterKey = "metal")
-        advanceUntilIdle()
+        startPresenter(view, player, initialFilterKey = "metal")
 
-        assertThat(player.readSongCalls).isEqualTo(1)
+        assertThat(repository.loadCalls).isEqualTo(1)
         assertThat(view.loadingEvents).containsExactly("show", "stop").inOrder()
         assertThat(view.renderedSongs).containsExactly(songs[2])
     }
 
     @Test
-    fun filterSong_rendersFilteredSongsAndClickPlaysOriginalPosition() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+    fun setPlayer_whenNewlyOpenedAndNotPlaying_reloadsWithoutLoadingAnimation() = runTest {
         val view = RecordingSongListView()
-        val player = FakePlaybackController(songs = songs)
-        val presenter = SongListPresenter(
-            view = view,
-            scope = TestScope(dispatcher),
-            mainDispatcher = dispatcher
-        )
-        presenter.setPlaybackController(player)
-        advanceUntilIdle()
+        val repository = FakeSongRepository(songs)
+        val player = createPlayer(songs.take(1), songRepository = repository, scope = this)
+
+        startPresenter(view, player)
+
+        assertThat(repository.loadCalls).isEqualTo(1)
+        assertThat(view.loadingEvents).isEmpty()
+        assertThat(view.renderedSongs).containsExactlyElementsIn(songs).inOrder()
+    }
+
+    @Test
+    fun setPlayer_whenRecreatedOrPlaying_keepsLoadedSongs() = runTest {
+        val view = RecordingSongListView()
+        val repository = FakeSongRepository(songs)
+        val player = createPlayer(songs, songRepository = repository, scope = this)
+
+        startPresenter(view, player, isNewlyOpened = false)
+        player.onEngineEvent(EngineEvent.Started)
+        startPresenter(view, player, isNewlyOpened = true)
+
+        assertThat(repository.loadCalls).isEqualTo(0)
+        assertThat(view.renderedSongs).containsExactlyElementsIn(songs).inOrder()
+        assertThat(view.updatedSongState).isEqualTo(songs.first() to true)
+    }
+
+    @Test
+    fun filterSong_rendersFilteredSongsAndClickPlaysOriginalPosition() = runTest {
+        val view = RecordingSongListView()
+        val engine = FakePlaybackEngine()
+        val player = createPlayer(songs, engine, scope = this)
+        val presenter = startPresenter(view, player, isNewlyOpened = false)
 
         presenter.filterSong("metal")
         advanceUntilIdle()
@@ -78,27 +94,43 @@ class SongListPresenterTest {
 
         assertThat(view.renderedSongs).containsExactly(songs[2])
         assertThat(view.songClickCalls).isEqualTo(1)
-        assertThat(player.playedPosition).isEqualTo(2)
+        assertThat(engine.openedSong).isEqualTo(songs[2])
+        assertThat(engine.playCalls).isEqualTo(1)
     }
 
     @Test
     fun onSongPlay_togglesPlayPause() = runTest {
+        val engine = FakePlaybackEngine()
+        val player = createPlayer(songs, engine, scope = this)
+        val presenter = startPresenter(RecordingSongListView(), player, isNewlyOpened = false)
+
+        presenter.onSongPlay()
+        player.onEngineEvent(EngineEvent.Started)
+        presenter.onSongPlay()
+
+        assertThat(engine.playCalls).isEqualTo(1)
+        assertThat(engine.pauseCalls).isEqualTo(1)
+    }
+
+    private fun TestScope.startPresenter(
+        view: SongListView,
+        player: PlaybackCoordinator,
+        isNewlyOpened: Boolean = true,
+        initialFilterKey: String = ""
+    ): SongListPresenter {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val view = RecordingSongListView()
-        val player = FakePlaybackController(songs = songs)
         val presenter = SongListPresenter(
             view = view,
             scope = TestScope(dispatcher),
             mainDispatcher = dispatcher
         )
-        presenter.setPlaybackController(player)
+        presenter.setPlayer(player, isNewlyOpened, initialFilterKey)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            player.state.collect { presenter.updateState() }
+        }
         advanceUntilIdle()
 
-        presenter.onSongPlay()
-        presenter.onSongPlay()
-
-        assertThat(player.playCalls).isEqualTo(1)
-        assertThat(player.pauseCalls).isEqualTo(1)
+        return presenter
     }
 
     private class RecordingSongListView : SongListView {

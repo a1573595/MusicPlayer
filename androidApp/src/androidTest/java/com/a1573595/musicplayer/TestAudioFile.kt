@@ -19,7 +19,9 @@ class TestAudioFile private constructor(
         fun insert(
             context: Context,
             title: String = "E2E Test Song",
-            artist: String = "E2E Test Artist"
+            artist: String = "E2E Test Artist",
+            durationSeconds: Int = 1,
+            content: ByteArray = silentWav(durationSeconds)
         ): TestAudioFile {
             val displayName = "${title.replace(' ', '_')}_${System.currentTimeMillis()}.wav"
             val values = ContentValues().apply {
@@ -28,7 +30,7 @@ class TestAudioFile private constructor(
                 put(MediaStore.Audio.Media.ARTIST, artist)
                 put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
                 put(MediaStore.Audio.Media.IS_MUSIC, 1)
-                put(MediaStore.Audio.Media.DURATION, 1000L)
+                put(MediaStore.Audio.Media.DURATION, durationSeconds * 1000L)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/MusicPlayerE2E")
@@ -44,7 +46,7 @@ class TestAudioFile private constructor(
             }
 
             resolver.openOutputStream(uri)?.use { output ->
-                output.write(silentWav())
+                output.write(content)
             } ?: error("Failed to open output stream for E2E audio")
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -70,11 +72,10 @@ class TestAudioFile private constructor(
             }
         }
 
-        private fun silentWav(): ByteArray {
+        private fun silentWav(durationSeconds: Int): ByteArray {
             val sampleRate = 8000
             val bitsPerSample = 16
             val channels = 1
-            val durationSeconds = 1
             val dataSize = sampleRate * channels * bitsPerSample / 8 * durationSeconds
             val bytes = ByteArray(44 + dataSize)
 

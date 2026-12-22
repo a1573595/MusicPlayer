@@ -27,12 +27,9 @@ import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.common.format.TimeFormatter
 import com.a1573595.musicplayer.ui.view.FloatingAnimationView
 import com.a1573595.musicplayer.databinding.ActivityPlaySongBinding
-import com.a1573595.musicplayer.domain.player.PlaybackEngine
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.song.Song
-import com.a1573595.musicplayer.data.player.PlayerService
-import com.a1573595.musicplayer.data.player.PlayerServicePlaybackController
 import com.a1573595.musicplayer.ui.compose.MusicPlayerComposeTheme
-import java.beans.PropertyChangeEvent
 
 abstract class PlaySongActivityBase : BasePlayerBoundActivity<PlaySongPresenter>(), PlaySongView {
     companion object {
@@ -82,12 +79,12 @@ abstract class PlaySongActivityBase : BasePlayerBoundActivity<PlaySongPresenter>
         viewBinding.seekBar.removeCallbacks(seekBarUpdateRunnable)
     }
 
-    override fun playerBound(player: PlayerService) {
+    override fun playerConnected(player: PlaybackCoordinator) {
         initElementAnimation()
         initFavoriteRunnable()
         initSeekBarUpdateRunnable()
 
-        presenter.setPlaybackController(PlayerServicePlaybackController(player))
+        presenter.setPlayer(player)
         isPlayerReady = true
 
         setListen()
@@ -123,14 +120,6 @@ abstract class PlaySongActivityBase : BasePlayerBoundActivity<PlaySongPresenter>
 
     override fun showRandom(isRandom: Boolean) {
         applyRandomState(isRandom)
-    }
-
-    override fun propertyChange(event: PropertyChangeEvent) {
-        when (event.propertyName) {
-            PlaybackEngine.ACTION_PLAY, PlaybackEngine.ACTION_PAUSE -> {
-                updateState()
-            }
-        }
     }
 
     private fun hideStatusBar() {
@@ -202,20 +191,20 @@ abstract class PlaySongActivityBase : BasePlayerBoundActivity<PlaySongPresenter>
 
     private fun initSeekBarUpdateRunnable() {
         seekBarUpdateRunnable = Runnable {
-            viewBinding.seekBar.progress = viewBinding.seekBar.progress + 1
+            viewBinding.seekBar.progress = presenter.progress()
             updateTrackProgress()
             viewBinding.seekBar.postDelayed(seekBarUpdateRunnable, seekBarUpdateDelayMillis)
         }
     }
 
     private fun initFavoriteRunnable() {
-        val position = IntArray(2)
-        viewBinding.imgFavorite.getLocationInWindow(position)
-        val startPoint = Point((position[0]), (position[1]))
-
         val favoriteDrawable = viewBinding.imgFavorite.drawable
 
         favoriteAnimationRunnable = Runnable {
+            val position = IntArray(2)
+            viewBinding.imgFavorite.getLocationInWindow(position)
+            val startPoint = Point((position[0]), (position[1]))
+
             with(FloatingAnimationView(this)) {
                 setImageDrawable(favoriteDrawable)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE

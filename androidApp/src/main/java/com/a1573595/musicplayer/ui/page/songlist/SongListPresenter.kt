@@ -1,7 +1,7 @@
 package com.a1573595.musicplayer.ui.page.songlist
 
 import com.a1573595.musicplayer.ui.base.BasePresenter
-import com.a1573595.musicplayer.domain.player.PlaybackController
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.song.FilterSongsUseCase
 import com.a1573595.musicplayer.domain.song.FilteredSongs
 import kotlinx.coroutines.*
@@ -13,36 +13,50 @@ class SongListPresenter(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
 ) : BasePresenter<SongListView>(view) {
 
-    private lateinit var player: PlaybackController
+    private lateinit var player: PlaybackCoordinator
 
     private var filteredSongs: FilteredSongs = FilteredSongs(emptyList(), emptyList())
-    @Volatile
     private var currentFilterKey: String = ""
+    private var isLoadingShown = false
 
-    fun setPlaybackController(
-        player: PlaybackController,
+    fun setPlayer(
+        player: PlaybackCoordinator,
+        isNewlyOpened: Boolean,
         initialFilterKey: String = ""
     ) {
         this.player = player
         currentFilterKey = initialFilterKey
 
-        loadSongList()
+        val state = player.state.value
+        if (state.songs == null || (isNewlyOpened && !state.isPlaying)) {
+            player.reloadSongs()
+        }
     }
 
-    fun fetchSongState() {
-        player.getSong()?.let {
-            view.updateSongState(it, player.isPlaying())
+    fun updateState() {
+        val state = player.state.value
+        val isFirstLoading = state.isLoading && state.songs == null
+
+        if (isFirstLoading != isLoadingShown) {
+            isLoadingShown = isFirstLoading
+            if (isFirstLoading) view.showLoading() else view.stopLoading()
+        }
+
+        filterSong(currentFilterKey)
+        state.currentSong?.let {
+            view.updateSongState(it, state.isPlaying)
         }
     }
 
     fun filterSong(key: String) {
         currentFilterKey = key
+        val songs = player.state.value.songs ?: return
 
         scope.launch {
-            val result = filterSongs(player.getSongList(), key)
+            val result = filterSongs(songs, key)
 
             withContext(mainDispatcher) {
-                if (key == currentFilterKey) {
+                if (key == currentFilterKey && songs === player.state.value.songs) {
                     filteredSongs = result
                     view.renderSongs(result.songs)
                 }
@@ -50,44 +64,12 @@ class SongListPresenter(
         }
     }
 
-    fun onSongPlay() {
-        if (!player.isPlaying()) {
-            player.play()
-        } else {
-            player.pause()
-        }
-    }
+    fun onSongPlay() = player.togglePlay()
 
     fun onSongClick(index: Int) {
         val position = filteredSongs.originalPositionAt(index) ?: return
 
         view.onSongClick()
-        playSong(position)
-    }
-
-    private fun loadSongList() {
-        scope.launch {
-            withContext(mainDispatcher) {
-                view.showLoading()
-            }
-
-            player.readSong()
-            val filterKey = currentFilterKey
-            val result = filterSongs(player.getSongList(), filterKey)
-
-            withContext(mainDispatcher) {
-                view.stopLoading()
-
-                if (filterKey == currentFilterKey) {
-                    filteredSongs = result
-                    view.renderSongs(result.songs)
-                }
-                fetchSongState()
-            }
-        }
-    }
-
-    private fun playSong(position: Int) {
         player.play(position)
     }
 

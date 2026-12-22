@@ -8,15 +8,17 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.IBinder
 import android.provider.Settings
+import androidx.lifecycle.lifecycleScope
 import com.a1573595.musicplayer.BuildConfig
+import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
-import com.a1573595.musicplayer.data.player.PlayerService
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import java.beans.PropertyChangeListener
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
-abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>(), PropertyChangeListener {
+abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>() {
     companion object {
         const val EXTRA_SKIP_PLAYER_BINDING_FOR_TESTS =
             "com.a1573595.musicplayer.extra.SKIP_PLAYER_BINDING_FOR_TESTS"
@@ -26,27 +28,8 @@ abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>()
     private val requestReadMediaAudio: Int = 11
     private val requestPostNotifications: Int = 12
 
-    private lateinit var player: PlayerService
-
-    private var isBound: Boolean = false
-
-    private val mConnection = object : ServiceConnection {
-        override fun onServiceConnected(p0: ComponentName?, binder: IBinder) {
-            val localBinder = binder as PlayerService.LocalBinder
-
-            localBinder.service?.let {
-                player = it
-
-                player.addPlayerObserver(this@BasePlayerBoundActivity)
-                isBound = true
-                playerBound(player)
-            }
-        }
-
-        override fun onServiceDisconnected(p0: ComponentName?) {
-            isBound = false
-        }
-    }
+    private var isConnected: Boolean = false
+    private var stateJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,35 +40,15 @@ abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>()
     override fun onStart() {
         super.onStart()
 
-        if (shouldBindPlayerService() && hasAudioPermission() && !isBound) {
-            bindPlayerService()
-        }
-    }
-
-    override fun onRestart() {
-        super.onRestart()
-
-        if (isBound) {
-            player.addPlayerObserver(this)
-            updateState()
+        if (hasAudioPermission()) {
+            connectPlayer()
         }
     }
 
     override fun onStop() {
         super.onStop()
 
-        if (isBound) {
-            player.deletePlayerObserver(this)
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-
-        if (isBound) {
-            isBound = false
-            unbindService(mConnection)
-        }
+        stateJob?.cancel()
     }
 
     override fun onRequestPermissionsResult(
@@ -98,9 +61,7 @@ abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>()
         if (grantResults.isEmpty()) return
         when (requestCode) {
             requestWriteExternalStorage, requestReadMediaAudio -> if (grantResults[0] == PERMISSION_GRANTED) {
-                if (shouldBindPlayerService()) {
-                    bindPlayerService()
-                }
+                connectPlayer()
                 requestNotificationPermissionIfNeeded()
             } else {
                 showNeedPermissionDialog()
@@ -130,17 +91,22 @@ abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>()
         }
     }
 
-    private fun bindPlayerService() {
-        if (!isBound) {
-            bindService(
-                Intent(this, PlayerService::class.java),
-                mConnection,
-                BIND_AUTO_CREATE
-            )
+    private fun connectPlayer() {
+        if (!shouldConnectPlayer()) return
+
+        val player = (application as PlayerApplication).player
+        if (!isConnected) {
+            isConnected = true
+            playerConnected(player)
+        }
+
+        stateJob?.cancel()
+        stateJob = lifecycleScope.launch {
+            player.state.collect { updateState() }
         }
     }
 
-    private fun shouldBindPlayerService(): Boolean {
+    private fun shouldConnectPlayer(): Boolean {
         return !BuildConfig.DEBUG ||
             !intent.getBooleanExtra(EXTRA_SKIP_PLAYER_BINDING_FOR_TESTS, false)
     }
@@ -176,7 +142,7 @@ abstract class BasePlayerBoundActivity<P : BasePresenter<*>> : BaseActivity<P>()
         startActivity(intent)
     }
 
-    abstract fun playerBound(player: PlayerService)
+    abstract fun playerConnected(player: PlaybackCoordinator)
 
     abstract fun updateState()
 }

@@ -1,43 +1,40 @@
 package com.a1573595.musicplayer.ui.page.playsong
 
 import com.a1573595.musicplayer.ui.base.BasePresenter
-import com.a1573595.musicplayer.domain.player.PlaybackController
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 
 class PlaySongPresenter(view: PlaySongView) : BasePresenter<PlaySongView>(view) {
-    private lateinit var player: PlaybackController
+    private lateinit var player: PlaybackCoordinator
 
-    fun setPlaybackController(player: PlaybackController) {
+    fun setPlayer(player: PlaybackCoordinator) {
         this.player = player
 
         fetchSongState()
     }
 
     fun fetchSongState() {
-        player.getSong()?.let {
-            view.updateSongState(it, player.isPlaying(), player.getProgress())
+        val state = player.state.value
+        state.currentSong?.let {
+            view.updateSongState(it, state.isPlaying, player.progress())
 
-            view.showRepeat(player.isRepeat)
-            view.showRandom(player.isRandom)
+            view.showRepeat(state.isRepeat)
+            view.showRandom(state.isRandom)
         }
     }
 
+    fun progress(): Int = player.progress()
+
     fun updateRepeat(): Boolean {
-        player.isRepeat = !player.isRepeat
-        return player.isRepeat
+        player.toggleRepeat()
+        return player.state.value.isRepeat
     }
 
     fun updateRandom(): Boolean {
-        player.isRandom = !player.isRandom
-        return player.isRandom
+        player.toggleRandom()
+        return player.state.value.isRandom
     }
 
-    fun onSongPlay() {
-        if (!player.isPlaying()) {
-            player.play()
-        } else {
-            player.pause()
-        }
-    }
+    fun onSongPlay() = player.togglePlay()
 
     fun skipToNext() = player.skipToNext()
 

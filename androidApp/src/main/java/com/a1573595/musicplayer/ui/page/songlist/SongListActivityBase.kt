@@ -31,15 +31,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.ui.base.BasePlayerBoundActivity
 import com.a1573595.musicplayer.databinding.ActivitySongListBinding
-import com.a1573595.musicplayer.domain.player.PlaybackEngine
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.ui.compose.MusicPlayerComposeTheme
 import com.a1573595.musicplayer.ui.page.playsong.PlaySongActivity
-import com.a1573595.musicplayer.data.player.PlayerService
-import com.a1573595.musicplayer.data.player.PlayerServicePlaybackController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
-import java.beans.PropertyChangeEvent
 
 abstract class SongListActivityBase : BasePlayerBoundActivity<SongListPresenter>(), SongListView {
     private companion object {
@@ -57,9 +54,11 @@ abstract class SongListActivityBase : BasePlayerBoundActivity<SongListPresenter>
 
     private val backHandler = Handler(Looper.getMainLooper())
     private var isPlayerReady = false
+    private var isNewlyOpened = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isNewlyOpened = savedInstanceState == null
 
         registerOnBackPress()
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -91,9 +90,10 @@ abstract class SongListActivityBase : BasePlayerBoundActivity<SongListPresenter>
         super.onDestroy()
     }
 
-    override fun playerBound(player: PlayerService) {
-        presenter.setPlaybackController(
-            player = PlayerServicePlaybackController(player),
+    override fun playerConnected(player: PlaybackCoordinator) {
+        presenter.setPlayer(
+            player = player,
+            isNewlyOpened = isNewlyOpened,
             initialFilterKey = searchQuery.value
         )
         isPlayerReady = true
@@ -101,10 +101,7 @@ abstract class SongListActivityBase : BasePlayerBoundActivity<SongListPresenter>
         setListen()
     }
 
-    override fun updateState() {
-        presenter.filterSong(searchQuery.value)
-        presenter.fetchSongState()
-    }
+    override fun updateState() = presenter.updateState()
 
     override fun createPresenter(): SongListPresenter = SongListPresenter(this)
 
@@ -152,18 +149,6 @@ abstract class SongListActivityBase : BasePlayerBoundActivity<SongListPresenter>
                 viewBinding.imgDisc.startAnimation(wheelAnimation)
             } else {
                 viewBinding.imgDisc.clearAnimation()
-            }
-        }
-    }
-
-    override fun propertyChange(event: PropertyChangeEvent) {
-        when (event.propertyName) {
-            PlaybackEngine.ACTION_PLAY, PlaybackEngine.ACTION_PAUSE -> {
-                presenter.fetchSongState()
-            }
-
-            PlayerService.ACTION_FIND_NEW_SONG, PlayerService.ACTION_NOT_SONG_FOUND -> {
-                presenter.filterSong(searchQuery.value)
             }
         }
     }

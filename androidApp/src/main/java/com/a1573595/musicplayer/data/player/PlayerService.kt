@@ -1,37 +1,29 @@
 package com.a1573595.musicplayer.data.player
 
+import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.net.Uri
-import android.os.Binder
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.provider.MediaStore
-import android.widget.Toast
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.a1573595.musicplayer.R
-import com.a1573595.musicplayer.common.delegate.WeakReferenceDelegate
-import com.a1573595.musicplayer.data.song.MediaStoreSongRepository
-import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
-import com.a1573595.musicplayer.domain.player.PlaybackEngine
-import com.a1573595.musicplayer.domain.player.PlaybackQueue
-import com.a1573595.musicplayer.domain.song.Song
+import com.a1573595.musicplayer.PlayerApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.beans.PropertyChangeEvent
-import java.beans.PropertyChangeListener
 
-class PlayerService : Service(), PropertyChangeListener {
+class PlayerService : Service() {
     companion object {
         const val CHANNEL_ID_MUSIC = "app.MUSIC"
         const val CHANNEL_NAME_MUSIC = "Music"
@@ -42,180 +34,86 @@ class PlayerService : Service(), PropertyChangeListener {
         const val NOTIFICATION_PLAY = "notification.PLAY"
         const val NOTIFICATION_NEXT = "notification.NEXT"
         const val NOTIFICATION_CANCEL = "notification.CANCEL"
-
-        const val ACTION_FIND_NEW_SONG = "action.FIND_NEW_SONG"
-        const val ACTION_NOT_SONG_FOUND = "action.NOT_FOUND"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(p0: Context?, intent: Intent?) {
             when (intent?.action) {
-                NOTIFICATION_PREVIOUS -> skipToPrevious()
-                NOTIFICATION_PLAY -> {
-                    if (playbackCoordinator.isPlaying) {
-                        pause()
-                    } else {
-                        play()
-                    }
-                }
-
-                NOTIFICATION_NEXT -> skipToNext()
+                NOTIFICATION_PREVIOUS -> player.skipToPrevious()
+                NOTIFICATION_PLAY -> player.togglePlay()
+                NOTIFICATION_NEXT -> player.skipToNext()
                 NOTIFICATION_CANCEL -> {
-                    pause()
-                    ServiceCompat.stopForeground(
-                        this@PlayerService,
-                        ServiceCompat.STOP_FOREGROUND_REMOVE
-                    )
-                    stopSelf()
+                    player.pause()
+                    app.serviceWanted.value = false
                 }
             }
         }
     }
 
-    private val uriExternal: Uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-    private val mHandler: Handler = Handler(Looper.getMainLooper()) { msg ->
-        val id = msg.data.getString("songID") ?: return@Handler true
+    private val app get() = application as PlayerApplication
+    private val player get() = app.player
 
-        serviceScope.launch {
-            songRepository.findSong(id)?.let { song ->
-                if (playbackCoordinator.addIfAbsent(song)) {
-                    playbackEngine.notifyChanged(ACTION_FIND_NEW_SONG)
-                }
-            }
-        }
-
-        true
-    }
-    private val audioObserver: MediaStoreAudioObserver = MediaStoreAudioObserver(mHandler)
-
-    private val playbackEngine: PlaybackEngine = MediaPlayerPlaybackEngine()
-    private val playbackQueue: PlaybackQueue = PlaybackQueue()
-
-    private lateinit var songRepository: MediaStoreSongRepository
     private lateinit var notificationFactory: PlaybackNotificationFactory
-    private lateinit var playbackCoordinator: PlaybackCoordinator
-
-    var isRepeat: Boolean
-        get() = playbackCoordinator.isRepeat
-        set(value) {
-            playbackCoordinator.isRepeat = value
-        }
-    var isRandom: Boolean
-        get() = playbackCoordinator.isRandom
-        set(value) {
-            playbackCoordinator.isRandom = value
-        }
-
-    inner class LocalBinder : Binder() {
-        val service by WeakReferenceDelegate {
-            this@PlayerService
-        }
-    }
-
-    private var binder: LocalBinder? = null
+    private var watchJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
 
-        songRepository = MediaStoreSongRepository(this)
         notificationFactory = PlaybackNotificationFactory(this)
         notificationFactory.createNotificationChannel()
-        playbackCoordinator = PlaybackCoordinator(
-            queue = playbackQueue,
-            engine = playbackEngine,
-            audioSource = MediaStorePlaybackAudioSource(contentResolver, uriExternal),
-            onPlaybackStart = ::startPlaybackService,
-            onPlaybackStateChanged = ::startForegroundNotification,
-            onPlaybackUnavailable = ::notifyNoSongFound
-        )
-
-        contentResolver.registerContentObserver(uriExternal, true, audioObserver)
         registerReceiver()
-        addPlayerObserver(this)
-
-        binder = LocalBinder()
     }
 
-    override fun onBind(intent: Intent): IBinder? {
-        return binder
-    }
+    override fun onBind(intent: Intent): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent) {
         super.onTaskRemoved(rootIntent)
 
-        if (!playbackCoordinator.isPlaying) {
-            stopSelf()
+        if (!player.state.value.isPlaying) {
+            app.serviceWanted.value = false
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID_MUSIC,
+            createNotification(),
+            getMediaPlaybackForegroundServiceType()
+        )
+
+        watchJob?.cancel()
+        watchJob = serviceScope.launch {
+            val notificationJob = launch { updateNotification() }
+            app.serviceWanted.first { !it }
+            notificationJob.cancel()
+            ServiceCompat.stopForeground(this@PlayerService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        binder = null
-
-        contentResolver.unregisterContentObserver(audioObserver)
         unregisterReceiver(receiver)
         serviceScope.cancel()
-
-        deletePlayerObserver(this)
-        playbackEngine.release()
 
         super.onDestroy()
     }
 
-    override fun propertyChange(event: PropertyChangeEvent) {
-        when (event.propertyName) {
-            ACTION_FIND_NEW_SONG -> {
-                Toast.makeText(this, getString(R.string.found_new_song), Toast.LENGTH_SHORT).show()
-            }
+    private suspend fun updateNotification() {
+        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
-            ACTION_NOT_SONG_FOUND -> {
-                Toast.makeText(this, getString(R.string.no_song_found), Toast.LENGTH_SHORT).show()
-            }
-
-            else -> {
-                playbackCoordinator.onEngineEvent(event.propertyName)
-            }
-        }
+        player.state
+            .map { it.currentSong to it.isPlaying }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { notificationManager.notify(NOTIFICATION_ID_MUSIC, createNotification()) }
     }
 
-    suspend fun readSong() {
-        if (playbackCoordinator.songs().isNotEmpty()) return
-
-        playbackCoordinator.replaceSongs(songRepository.loadSongs())
-    }
-
-    fun addPlayerObserver(listener: PropertyChangeListener) =
-        playbackEngine.addObserver(listener)
-
-    fun deletePlayerObserver(listener: PropertyChangeListener) =
-        playbackEngine.removeObserver(listener)
-
-    fun isPlaying(): Boolean = playbackCoordinator.isPlaying
-
-    fun getSongList() = playbackCoordinator.songs()
-
-    fun getSong(): Song? = playbackCoordinator.currentSong()
-
-    fun getProgress(): Int = playbackCoordinator.progress()
-
-    fun play(position: Int = playbackQueue.currentIndex) = playbackCoordinator.play(position)
-
-    fun pause() = playbackCoordinator.pause()
-
-    fun seekTo(progress: Int) = playbackCoordinator.seekTo(progress)
-
-    fun skipToNext() = playbackCoordinator.skipToNext()
-
-    fun skipToPrevious() = playbackCoordinator.skipToPrevious()
-
-    private fun notifyNoSongFound() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        playbackEngine.notifyChanged(ACTION_NOT_SONG_FOUND)
-    }
+    private fun createNotification() =
+        player.state.value.let { notificationFactory.create(it.currentSong, it.isPlaying) }
 
     private fun getMediaPlaybackForegroundServiceType(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -223,23 +121,6 @@ class PlayerService : Service(), PropertyChangeListener {
         } else {
             0
         }
-    }
-
-    private fun startPlaybackService() {
-        ContextCompat.startForegroundService(this, Intent(this, PlayerService::class.java))
-        startForegroundNotification()
-    }
-
-    private fun startForegroundNotification() {
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID_MUSIC,
-            notificationFactory.create(
-                playbackCoordinator.currentSong(),
-                playbackCoordinator.isPlaying
-            ),
-            getMediaPlaybackForegroundServiceType()
-        )
     }
 
     private fun registerReceiver() {
@@ -256,5 +137,4 @@ class PlayerService : Service(), PropertyChangeListener {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
-
 }
