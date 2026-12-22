@@ -2,6 +2,8 @@ package com.a1573595.musicplayer.ui.songlist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -12,14 +14,23 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -30,8 +41,12 @@ import com.a1573595.musicplayer.resources.ic_import
 import com.a1573595.musicplayer.resources.ic_info
 import com.a1573595.musicplayer.resources.ic_search
 import com.a1573595.musicplayer.resources.import_songs
+import com.a1573595.musicplayer.resources.information
 import com.a1573595.musicplayer.resources.open_project_page
+import com.a1573595.musicplayer.resources.privacy_policy
 import com.a1573595.musicplayer.resources.search_song
+import com.a1573595.musicplayer.ui.PrivacyPolicyUrl
+import com.a1573595.musicplayer.ui.ProjectUrl
 import com.a1573595.musicplayer.ui.TestTags
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -41,7 +56,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SongSearchBar(
     query: TextFieldState,
-    onOpenProject: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    menuModifier: Modifier,
     onImport: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -100,12 +116,59 @@ internal fun SongSearchBar(
                 modifier = Modifier.testTag(TestTags.SearchImport)
             )
         }
+        InfoMenu(onOpenUrl, menuModifier)
+    }
+}
+
+@Composable
+private fun InfoMenu(onOpenUrl: (String) -> Unit, menuModifier: Modifier) {
+    var isOpen by remember { mutableStateOf(false) }
+    var isOnScreen by remember { mutableStateOf(false) }
+    var wasOnScreenAtPress by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Item(label: StringResource, url: String, tag: String) = DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        onClick = {
+            // The items still take touches while the menu fades out.
+            if (isOpen) {
+                isOpen = false
+                onOpenUrl(url)
+            }
+        },
+        modifier = Modifier.testTag(tag)
+    )
+
+    Box {
         SearchBarButton(
             icon = Res.drawable.ic_info,
-            description = Res.string.open_project_page,
-            onClick = onOpenProject,
-            modifier = Modifier.testTag(TestTags.SearchInfo)
+            description = Res.string.information,
+            onClick = {
+                isOpen = !isOpen && !wasOnScreenAtPress
+                wasOnScreenAtPress = false
+            },
+            // While the menu's window appears, Android gives a touch to both windows: the menu closes on
+            // the press, and the button must not open it again on the release.
+            modifier = Modifier.testTag(TestTags.SearchInfo).pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    wasOnScreenAtPress = isOnScreen
+                }
+            }
         )
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            modifier = menuModifier,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            DisposableEffect(Unit) {
+                isOnScreen = true
+                onDispose { isOnScreen = false }
+            }
+            Item(Res.string.open_project_page, ProjectUrl, TestTags.InfoProject)
+            Item(Res.string.privacy_policy, PrivacyPolicyUrl, TestTags.InfoPrivacy)
+        }
     }
 }
 

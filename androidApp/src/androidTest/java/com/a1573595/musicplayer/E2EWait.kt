@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 
 const val E2E_WAIT_TIMEOUT_MILLIS = 10_000L
 const val E2E_TEST_TIMEOUT_MILLIS = 30_000L
@@ -36,9 +38,14 @@ fun <T : Activity> Instrumentation.waitForActivity(activityClass: Class<T>, trig
     }
 }
 
-fun <T : Activity> Instrumentation.launchActivity(activityClass: Class<T>): T =
+/** Returns after `onStart`, where the app begins to read the songs. The monitor alone returns before it. */
+fun <T : ComponentActivity> Instrumentation.launchActivity(activityClass: Class<T>): T =
     waitForActivity(activityClass) {
         targetContext.startActivity(
             Intent(targetContext, activityClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }.also { activity ->
+        waitUntil("${activityClass.simpleName} to start") {
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
     }

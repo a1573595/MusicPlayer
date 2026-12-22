@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_song">搜尋音樂</string>
+    <string name="information">資訊</string>
     <string name="open_project_page">開啟專案頁面</string>
+    <string name="privacy_policy">隱私權政策</string>
     <string name="import_songs">匯入歌曲</string>
     <string name="imported">已匯入 %1$d 首</string>
     <string name="imported_with_failures">已匯入 %1$d 首，%2$d 個無法匯入</string>

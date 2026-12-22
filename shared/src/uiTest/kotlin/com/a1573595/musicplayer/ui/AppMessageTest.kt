@@ -18,7 +18,7 @@ class AppMessageTest {
         setContent {
             MusicPlayerApp(
                 player = TestPlayer().player,
-                onOpenProject = {},
+                onOpenUrl = {},
                 message = message,
                 onMessageShown = { message = null }
             )

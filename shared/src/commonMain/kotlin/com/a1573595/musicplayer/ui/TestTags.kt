@@ -6,6 +6,8 @@ internal object TestTags {
     const val SearchHint = "song_search_bar_hint"
     const val SearchImport = "song_search_bar_import"
     const val SearchInfo = "song_search_bar_info"
+    const val InfoProject = "song_search_bar_info_project"
+    const val InfoPrivacy = "song_search_bar_info_privacy"
 
     const val SongList = "song_list"
     const val SongListLoading = "song_list_loading"

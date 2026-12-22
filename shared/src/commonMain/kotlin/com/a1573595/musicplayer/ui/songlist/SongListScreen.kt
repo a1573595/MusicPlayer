@@ -80,7 +80,8 @@ internal fun SongListScreen(
     insets: WindowInsets,
     messageClearance: Dp,
     onSongClick: (position: Int) -> Unit,
-    onOpenProject: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    menuModifier: Modifier,
     onImport: (() -> Unit)?,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit
@@ -110,7 +111,8 @@ internal fun SongListScreen(
         ) {
             SongSearchBar(
                 query = query,
-                onOpenProject = onOpenProject,
+                onOpenUrl = onOpenUrl,
+                menuModifier = menuModifier,
                 onImport = onImport,
                 modifier = Modifier.collapsing(searchBarBehavior.state)
             )

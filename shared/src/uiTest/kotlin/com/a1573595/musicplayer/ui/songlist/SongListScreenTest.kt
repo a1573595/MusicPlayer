@@ -1,5 +1,6 @@
 package com.a1573595.musicplayer.ui.songlist
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -18,9 +19,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.toSize
 import com.a1573595.musicplayer.TestPlayer
 import com.a1573595.musicplayer.resources.Res
+import com.a1573595.musicplayer.resources.information
 import com.a1573595.musicplayer.resources.open_project_page
+import com.a1573595.musicplayer.resources.privacy_policy
 import com.a1573595.musicplayer.resources.search_song
 import com.a1573595.musicplayer.testSong
 import com.a1573595.musicplayer.testSongs
@@ -86,13 +90,60 @@ class SongListScreenTest {
     }
 
     @Test
-    fun infoButton_opensTheProjectPage() {
+    fun infoButton_opensAMenuBelowIt_withTheProjectPageAndThePrivacyPolicy() {
+        val opened = mutableListOf<String>()
+        appTest(onOpenUrl = { opened += it }) {
+            for ((tag, label) in listOf(
+                TestTags.InfoProject to Res.string.open_project_page,
+                TestTags.InfoPrivacy to Res.string.privacy_policy
+            )) {
+                onNodeWithTag(TestTags.SearchInfo)
+                    .assertContentDescriptionEquals(text(Res.string.information))
+                    .performClick()
+                val button = boundsOnScreen(TestTags.SearchInfo)
+                assertTrue(boundsOnScreen(TestTags.InfoProject).top >= button.bottom, "$button")
+                assertTrue(boundsOnScreen(TestTags.InfoPrivacy).top > boundsOnScreen(TestTags.InfoProject).top)
+
+                onNodeWithTag(tag).assertTextEquals(text(label)).performClick()
+                waitForIdle()
+                assertCount(0, tag)
+            }
+            assertEquals(
+                listOf(
+                    "https://github.com/a1573595/MusicPlayer",
+                    "https://github.com/a1573595/MusicPlayer/blob/master/PRIVACY.md"
+                ),
+                opened
+            )
+        }
+    }
+
+    @Test
+    fun doubleTapOnAMenuItem_opensThePageOnce_andPlaysNothing() {
         var opens = 0
-        appTest(onOpenProject = { opens++ }) {
-            onNodeWithTag(TestTags.SearchInfo)
-                .assertContentDescriptionEquals(text(Res.string.open_project_page))
-                .performClick()
-            assertEquals(1, opens)
+        appTest(onOpenUrl = { opens++ }) { test ->
+            for (tag in listOf(TestTags.InfoProject, TestTags.InfoPrivacy)) {
+                opens = 0
+                node(TestTags.SearchInfo).performClick()
+                waitForIdle()
+
+                doubleClick(tag)
+
+                assertEquals(1, opens, tag)
+                assertCount(0, tag)
+                assertFalse(test.isPlaying)
+            }
+        }
+    }
+
+    @Test
+    fun doubleTapOnTheInfoButton_closesTheMenuAgain_andOpensNothing() {
+        var opens = 0
+        appTest(onOpenUrl = { opens++ }) {
+            doubleClick(TestTags.SearchInfo)
+
+            assertCount(0, TestTags.InfoProject)
+            assertEquals(0, opens)
         }
     }
 
@@ -251,6 +302,20 @@ class SongListScreenTest {
     private fun ComposeUiTest.scrollDownTheList() {
         node(TestTags.SongList).performTouchInput { swipeUp(startY = centerY) }
         waitForIdle()
+    }
+
+    private fun ComposeUiTest.doubleClick(tag: String) {
+        mainClock.autoAdvance = false
+        node(tag).performClick()
+        mainClock.advanceTimeBy(60)
+        node(tag).performClick()
+        mainClock.advanceTimeBy(2_000)
+        mainClock.autoAdvance = true
+    }
+
+    /** A menu can be a window of its own, so its position in the window says nothing about the button. */
+    private fun ComposeUiTest.boundsOnScreen(tag: String) = node(tag).fetchSemanticsNode().let {
+        Rect(it.positionOnScreen, it.size.toSize())
     }
 
     private fun ComposeUiTest.tops() = (1..3).map { bounds(TestTags.songItem("Song $it")).top }

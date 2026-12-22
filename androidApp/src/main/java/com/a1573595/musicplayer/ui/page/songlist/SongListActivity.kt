@@ -34,7 +34,6 @@ import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.ui.MusicPlayerApp
 import com.a1573595.musicplayer.ui.PermissionDialog
-import com.a1573595.musicplayer.ui.ProjectUrl
 import com.a1573595.musicplayer.ui.halfOpenFold
 import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
 
@@ -74,7 +73,8 @@ class SongListActivity : ComponentActivity() {
             Box(Modifier.semantics { testTagsAsResourceId = true }) {
                 MusicPlayerApp(
                     player = player,
-                    onOpenProject = { openInBrowser(ProjectUrl) },
+                    onOpenUrl = ::openInBrowser,
+                    menuModifier = Modifier.semantics { testTagsAsResourceId = true },
                     fold = halfOpenFold(this@SongListActivity),
                     onStatusBarHidden = ::setStatusBarHidden,
                     homeRequests = homeRequests,

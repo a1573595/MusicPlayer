@@ -11,7 +11,6 @@ import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.a1573595.musicplayer.ui.Fold
 import com.a1573595.musicplayer.ui.MusicPlayerApp
-import com.a1573595.musicplayer.ui.ProjectUrl
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
@@ -34,7 +33,7 @@ fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController =
 
     MusicPlayerApp(
         player = player,
-        onOpenProject = { openUrl(ProjectUrl) },
+        onOpenUrl = ::openUrl,
         fold = fold,
         onImport = { songImporter.open(screen) },
         message = message,

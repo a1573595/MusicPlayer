@@ -64,7 +64,7 @@ internal fun appTest(
     blocksBack: Boolean = true,
     homeRequests: () -> Int = { 0 },
     onStatusBarHidden: (Boolean) -> Unit = {},
-    onOpenProject: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = {},
     onImport: (() -> Unit)? = null,
     test: ComposeUiTest.(TestPlayer) -> Unit
 ) = runComposeUiTest {
@@ -78,7 +78,7 @@ internal fun appTest(
             Window(window, fontScale) {
                 MusicPlayerApp(
                     player = player.player,
-                    onOpenProject = onOpenProject,
+                    onOpenUrl = onOpenUrl,
                     fold = window.fold,
                     onImport = onImport,
                     onStatusBarHidden = onStatusBarHidden,

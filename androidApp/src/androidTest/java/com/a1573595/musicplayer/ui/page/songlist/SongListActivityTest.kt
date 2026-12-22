@@ -2,6 +2,7 @@ package com.a1573595.musicplayer.ui.page.songlist
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
 import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsNotFocused
@@ -33,6 +34,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val SearchInput = "song_search_bar_input"
+private const val SearchInfo = "song_search_bar_info"
+private const val InfoProject = "song_search_bar_info_project"
+private const val InfoPrivacy = "song_search_bar_info_privacy"
 private const val SongList = "song_list"
 private const val NoMatchMessage = "song_list_no_match_message"
 private const val MiniPlayer = "bottom_mini_player_content"
@@ -205,6 +209,43 @@ class SongListActivityTest {
         open()
         assertEquals(listOf(second, third), songNames())
         assertTrue(state.isPlaying)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun infoMenu_opensTheProjectPageAndThePrivacyPolicyInTheBrowser() {
+        insertSong("Song")
+        val browser = FakeBrowser()
+        instrumentation.addMonitor(browser)
+        open()
+
+        for (tag in listOf(InfoProject, InfoPrivacy)) {
+            node(SearchInfo).performClick()
+            waitForNode(tag)
+            advance(500)
+            node(tag).performClick()
+            waitForNoNode(tag)
+        }
+
+        instrumentation.removeMonitor(browser)
+        assertEquals(
+            listOf(
+                "https://github.com/a1573595/MusicPlayer",
+                "https://github.com/a1573595/MusicPlayer/blob/master/PRIVACY.md"
+            ),
+            browser.urls
+        )
+    }
+
+    /** Takes the pages that would open in the browser. */
+    private class FakeBrowser : Instrumentation.ActivityMonitor() {
+        val urls = mutableListOf<String?>()
+
+        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+            if (intent.action != Intent.ACTION_VIEW) return null
+
+            urls += intent.dataString
+            return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+        }
     }
 
     private fun insertSong(name: String, durationSeconds: Int = 1): String {

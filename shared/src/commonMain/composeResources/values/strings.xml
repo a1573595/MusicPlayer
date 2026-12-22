@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_song">Search song</string>
+    <string name="information">Information</string>
     <string name="open_project_page">Open project page</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="import_songs">Import songs</string>
     <string name="imported">Imported %1$d.</string>
     <string name="imported_with_failures">Imported %1$d. %2$d could not be imported.</string>

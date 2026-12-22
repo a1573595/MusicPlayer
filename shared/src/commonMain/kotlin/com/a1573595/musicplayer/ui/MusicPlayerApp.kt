@@ -47,7 +47,8 @@ import com.a1573595.musicplayer.ui.songlist.SongListScreen
 import com.a1573595.musicplayer.ui.songlist.rememberListEntrance
 import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
 
-const val ProjectUrl = "https://github.com/a1573595/MusicPlayer"
+internal const val ProjectUrl = "https://github.com/a1573595/MusicPlayer"
+internal const val PrivacyPolicyUrl = "$ProjectUrl/blob/master/PRIVACY.md"
 
 private data object SongListKey
 private data object PlaySongKey
@@ -62,13 +63,16 @@ internal val WindowInsets.Companion.screenInsets: WindowInsets
  * @param fold the hinge while the device is half open, in dp from the window's top left corner.
  * @param onImport null where songs cannot be imported, which removes the import buttons.
  * @param homeRequests a count that returns to the song list each time it grows.
+ * @param menuModifier for menus, which are windows of their own on Android and get nothing from the
+ * modifiers around the app.
  * @param duringTransition composed only while one screen turns into the other. Use it to block the
  * system back button, which blocking touches does not cover.
  */
 @Composable
 fun MusicPlayerApp(
     player: PlaybackCoordinator,
-    onOpenProject: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    menuModifier: Modifier = Modifier,
     fold: Fold? = null,
     onImport: (() -> Unit)? = null,
     message: String? = null,
@@ -117,7 +121,8 @@ fun MusicPlayerApp(
                     insets = listInsets,
                     messageClearance = layout.horizontalFold?.let { maxHeight - it.top } ?: 0.dp,
                     onSongClick = player::play,
-                    onOpenProject = onOpenProject,
+                    onOpenUrl = onOpenUrl,
+                    menuModifier = menuModifier,
                     onImport = onImport,
                     bottomBar = bottomBar
                 )
