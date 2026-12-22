@@ -14,4 +14,6 @@
 .cxx
 .kotlin
 /androidApp/release
+/iosApp/build
+xcuserdata
 /.idea/sonarlint
