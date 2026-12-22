@@ -120,6 +120,16 @@ class PlaybackQueueTest {
     }
 
     @Test
+    fun addIfAbsent_updatesASongWhoseDetailsChanged() {
+        val queue = PlaybackQueue(songs = songs, currentIndex = 1)
+        val renamed = songs[1].copy(name = "Renamed")
+
+        assertFalse(queue.addIfAbsent(renamed))
+        assertEquals(listOf(songs[0], renamed, songs[2]), queue.songs())
+        assertEquals(renamed, queue.currentSong())
+    }
+
+    @Test
     fun removeCurrent_movesToNextSongAtSameIndex() {
         val queue = PlaybackQueue(songs = songs, currentIndex = 1)
 

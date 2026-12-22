@@ -23,8 +23,10 @@ class PlaybackQueue(
         items = songs.toList()
     }
 
+    /** Updates the song instead when the queue already has its id. */
     fun addIfAbsent(song: Song): Boolean {
-        if (items.contains(song)) {
+        if (items.any { it.id == song.id }) {
+            items = items.map { if (it.id == song.id) song else it }
             return false
         }
 
