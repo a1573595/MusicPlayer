@@ -3,6 +3,8 @@ package com.a1573595.musicplayer.data.song
 import com.a1573595.musicplayer.TestFolder
 import com.a1573595.musicplayer.domain.song.Song
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSThread
+import platform.Foundation.NSURL
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,8 +15,14 @@ class ImportedSongFilesTest {
     private val folder = TestFolder()
     private val files = ImportedSongFiles(folder.path)
 
+    /** Where the file picker leaves its copies. */
+    private val inbox = TestFolder()
+
     @AfterTest
-    fun tearDown() = folder.delete()
+    fun tearDown() {
+        folder.delete()
+        inbox.delete()
+    }
 
     @Test
     fun taggedFile_usesItsTags() {
@@ -79,6 +87,99 @@ class ImportedSongFilesTest {
         assertEquals("${folder.path}/Album/a b.mp3", files.urlOf(song("file:Album/a b.mp3"))?.path)
         assertNull(files.urlOf(song("library:7")))
     }
+
+    @Test
+    fun import_keepsTheGoodFiles_andCountsTheBadOnes() {
+        inbox.addSong("good 1.mp3")
+        inbox.addNoise("bad.mp3")
+        inbox.addSong("too short.mp3", seconds = 0)
+        inbox.addSong("good 2.mp3")
+
+        val result = import("good 1.mp3", "bad.mp3", "too short.mp3", "good 2.mp3")
+
+        assertEquals(ImportResult(imported = 2, failed = 2), result)
+        assertEquals(setOf("file:good 1.mp3", "file:good 2.mp3"), songs().map { it.id }.toSet())
+        assertEquals(setOf("good 1.mp3", "good 2.mp3"), folder.files())
+        assertEquals(emptySet(), inbox.files())
+    }
+
+    @Test
+    fun importingTheSameFileAgain_countsAsImported_withoutACopy() {
+        // The accents are one character each here, and two characters each in the names that follow.
+        for (name in listOf("a.mp3", "Caf\u00E9 \u304C.mp3", "Cafe\u0301 \u304B\u3099.mp3", "no extension")) {
+            repeat(2) {
+                inbox.addSong(name)
+                assertEquals(ImportResult(imported = 1, failed = 0), import(name), name)
+            }
+        }
+
+        assertEquals(3, folder.files().size, "${folder.files()}")
+        assertEquals(emptySet(), inbox.files())
+    }
+
+    @Test
+    fun import_comparesWithEveryNumberedFileOfThatName() {
+        folder.addSong("a.mp3", title = "One")
+        folder.addSong("a 2.mp3", title = "Two")
+        folder.addSong("a 4.mp3", title = "Four")
+
+        for (title in listOf("One", "Two", "Four")) {
+            inbox.addSong("a.mp3", title = title)
+            assertEquals(ImportResult(imported = 1, failed = 0), import("a.mp3"))
+        }
+        assertEquals(setOf("a.mp3", "a 2.mp3", "a 4.mp3"), folder.files())
+    }
+
+    @Test
+    fun otherContentOfTheSameName_getsTheNextNumber_andOverwritesNothing() {
+        folder.addSong("a.mp3", title = "One")
+        folder.addSong("a 2.mp3", title = "Two")
+        inbox.addSong("a.mp3", title = "Three")
+
+        import("a.mp3")
+
+        assertEquals(
+            mapOf("file:a.mp3" to "One", "file:a 2.mp3" to "Two", "file:a 3.mp3" to "Three"),
+            songs().associate { it.id to it.name }
+        )
+    }
+
+    @Test
+    fun sameFileInASubfolder_isNotCopied() {
+        folder.createFolder("Album")
+        folder.addSong("Album/a.mp3")
+        inbox.addSong("a.mp3")
+
+        assertEquals(ImportResult(imported = 1, failed = 0), import("a.mp3"))
+        assertEquals(listOf("file:Album/a.mp3"), songs().map { it.id })
+    }
+
+    @Test
+    fun folderThatCannotBeWritten_failsWithoutLeftovers() {
+        inbox.addSong("a.mp3")
+        folder.setWritable(false)
+
+        val result = import("a.mp3")
+
+        folder.setWritable(true)
+        assertEquals(ImportResult(imported = 0, failed = 1), result)
+        assertEquals(emptySet(), folder.files())
+        assertEquals(emptySet(), inbox.files())
+    }
+
+    @Test
+    fun importedSong_isTheNewestOne_evenIfTheFileIsOld() {
+        folder.addSong("b.mp3")
+        NSThread.sleepForTimeInterval(1.1)
+        inbox.addSong("a.mp3", createdAt = 1_577_836_800.0)
+
+        import("a.mp3")
+
+        assertEquals(listOf("file:b.mp3", "file:a.mp3"), files.songs("unknown").sortedByAdded().map { it.id })
+    }
+
+    private fun import(vararg names: String) =
+        files.import(names.map { NSURL.fileURLWithPath("${inbox.path}/$it") })
 
     private fun songs() = files.songs("unknown").map { it.song }
 

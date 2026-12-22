@@ -10,13 +10,19 @@ import com.a1573595.musicplayer.data.song.SystemMusicLibrary
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
 import com.a1573595.musicplayer.resources.Res
+import com.a1573595.musicplayer.resources.imported
+import com.a1573595.musicplayer.resources.imported_with_failures
 import com.a1573595.musicplayer.resources.no_song_found
 import com.a1573595.musicplayer.resources.unknown
+import com.a1573595.musicplayer.ui.SongImporter
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
@@ -26,8 +32,20 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 
 private val scope = MainScope()
 
+private val importedSongFiles = ImportedSongFiles()
+
 private val songRepository =
-    IosSongRepository(ImportedSongFiles(), SystemMusicLibrary) { getString(Res.string.unknown) }
+    IosSongRepository(importedSongFiles, SystemMusicLibrary) { getString(Res.string.unknown) }
+
+internal val songImporter = SongImporter { copies ->
+    scope.launch {
+        val (imported, failed) = withContext(Dispatchers.IO) { importedSongFiles.import(copies) }
+        appMessage.value =
+            if (failed == 0) getString(Res.string.imported, imported)
+            else getString(Res.string.imported_with_failures, imported, failed)
+        player.reloadSongs()
+    }
+}
 
 /** Shown inside the app, because iOS has no toasts. */
 internal val appMessage = MutableStateFlow<String?>(null)

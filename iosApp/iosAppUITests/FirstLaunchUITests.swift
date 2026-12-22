@@ -8,6 +8,7 @@ final class FirstLaunchUITests: XCTestCase {
     private let app = XCUIApplication()
     private lazy var searchInput = element("song_search_bar_input")
     private lazy var emptyMessage = element("song_list_empty_message")
+    private lazy var importButton = element("song_list_empty_import")
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -25,6 +26,9 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(emptyMessage.waitForExistence(timeout: 10))
         XCTAssertEqual(emptyMessage.label, expectsChinese ? "未找到歌曲" : "No song found")
         XCTAssertEqual(app.alerts.count, 0)
+        XCTAssertEqual(importButton.label, expectsChinese ? "匯入歌曲" : "Import songs")
+        assertDoubleTapOpensOnePicker(importButton, in: app)
+        XCTAssertTrue(emptyMessage.exists)
 
         app.terminate()
         app.launch()

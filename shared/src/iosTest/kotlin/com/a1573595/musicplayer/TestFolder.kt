@@ -10,6 +10,7 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileCreationDate
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFilePosixPermissions
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import platform.Foundation.create
@@ -52,6 +53,13 @@ class TestFolder {
 
     fun addNoise(relativePath: String, seed: Int = 1) =
         write(relativePath, Random(seed).nextBytes(20_000))
+
+    fun files(): Set<String> = fileManager.contentsOfDirectoryAtPath(path, null).orEmpty().map { it as String }.toSet()
+
+    fun setWritable(isWritable: Boolean) {
+        val permissions = mapOf<Any?, Any?>(NSFilePosixPermissions to if (isWritable) 0x1ED else 0x16D)
+        assertTrue(fileManager.setAttributes(permissions, path, null))
+    }
 
     fun delete() {
         fileManager.removeItemAtPath(path, null)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
@@ -28,12 +29,14 @@ fun removeFold() {
 
 fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController = ComposeUIViewController {
     val message by appMessage.collectAsStateWithLifecycle()
+    val screen = LocalUIViewController.current
     LaunchedEffect(Unit) { loadSongsForTheFirstTime() }
 
     MusicPlayerApp(
         player = player,
         onOpenProject = { openUrl(ProjectUrl) },
         fold = fold,
+        onImport = { songImporter.open(screen) },
         message = message,
         onMessageShown = { appMessage.value = null },
         onStatusBarHidden = onStatusBarHidden
