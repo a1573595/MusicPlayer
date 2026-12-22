@@ -1,7 +1,6 @@
 package com.a1573595.musicplayer.ui.songlist
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +25,9 @@ import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.VinylDisc
 import com.a1573595.musicplayer.ui.playsong.PlayPauseButton
 import com.a1573595.musicplayer.ui.screenInsets
+import com.a1573595.musicplayer.ui.sharedDisc
+import com.a1573595.musicplayer.ui.sharedPlayButton
+import com.a1573595.musicplayer.ui.sharedTitle
 
 @Composable
 internal fun BottomMiniPlayer(
@@ -52,15 +54,13 @@ internal fun BottomMiniPlayer(
                 .heightIn(min = 71.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            VinylDisc(discAngle, Modifier.size(48.dp).testTag(TestTags.MiniPlayerDisc))
+            VinylDisc(discAngle, Modifier.sharedDisc().size(48.dp).testTag(TestTags.MiniPlayerDisc))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
                     text = song.name,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
-                    modifier = Modifier
-                        .basicMarquee(iterations = Int.MAX_VALUE)
-                        .testTag(TestTags.MiniPlayerTitle)
+                    modifier = Modifier.sharedTitle().testTag(TestTags.MiniPlayerTitle)
                 )
                 Text(
                     text = song.author,
@@ -75,6 +75,7 @@ internal fun BottomMiniPlayer(
                 isPlaying = isPlaying,
                 onClick = onPlayPause,
                 modifier = Modifier
+                    .sharedPlayButton()
                     .size(48.dp)
                     .testTag(TestTags.miniPlayerPlayPause(isPlaying))
             )

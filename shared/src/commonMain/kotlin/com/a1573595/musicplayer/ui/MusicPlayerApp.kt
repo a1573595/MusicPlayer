@@ -1,7 +1,6 @@
 package com.a1573595.musicplayer.ui
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -34,9 +37,6 @@ import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
 
 const val ProjectUrl = "https://github.com/a1573595/MusicPlayer"
 
-private const val TransitionMillis = 1000
-private val Decelerate = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-
 private data object SongListKey
 private data object PlaySongKey
 
@@ -44,14 +44,20 @@ private data object PlaySongKey
 internal val WindowInsets.Companion.screenInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
-/** @param onImport null where songs cannot be imported, which removes the import buttons. */
+/**
+ * @param onImport null where songs cannot be imported, which removes the import buttons.
+ * @param duringTransition composed only while one screen turns into the other. Use it to block the
+ * system back button, which blocking touches does not cover.
+ */
 @Composable
 fun MusicPlayerApp(
     player: PlaybackCoordinator,
     onOpenProject: () -> Unit,
     onImport: (() -> Unit)? = null,
     message: String? = null,
-    onMessageShown: () -> Unit = {}
+    onMessageShown: () -> Unit = {},
+    onStatusBarHidden: (Boolean) -> Unit = {},
+    duringTransition: @Composable () -> Unit = {}
 ) {
     val state by player.state.collectAsStateWithLifecycle()
     var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -63,47 +69,66 @@ fun MusicPlayerApp(
     val entrance = rememberListEntrance(hasSongs = !state.songs.isNullOrEmpty())
     val discAngle = rememberDiscAngle(isTurning = state.isPlaying)
 
+    val isFirstLoad = remember { state.songs == null }
+    LaunchedEffect(state.songs == null) {
+        if (isFirstLoad && state.songs?.isEmpty() == true) showPlayer = false
+    }
+    LaunchedEffect(showPlayer) { onStatusBarHidden(showPlayer) }
+
     MusicPlayerTheme {
         Box(Modifier.fillMaxSize().grooveBackground()) {
-            NavDisplay(
-                backStack = if (showPlayer) listOf(SongListKey, PlaySongKey) else listOf(SongListKey),
-                onBack = { showPlayer = false },
-                transitionSpec = { crossfade() },
-                popTransitionSpec = { crossfade() },
-                predictivePopTransitionSpec = { crossfade() },
-                entryProvider = entryProvider {
-                    entry<SongListKey> {
-                        SongListScreen(
-                            state = state,
-                            filteredSongs = filteredSongs,
-                            query = query,
-                            listState = listState,
-                            entrance = entrance,
-                            onSongClick = player::play,
-                            onOpenProject = onOpenProject,
-                            onImport = onImport
-                        ) {
-                            state.currentSong?.let { song ->
-                                BottomMiniPlayer(
-                                    song = song,
-                                    isPlaying = state.isPlaying,
-                                    discAngle = discAngle,
-                                    onPlayPause = player::togglePlay,
-                                    onOpen = { showPlayer = true }
-                                )
+            SharedTransitionLayout {
+                CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                    NavDisplay(
+                        backStack = if (showPlayer) listOf(SongListKey, PlaySongKey) else listOf(SongListKey),
+                        modifier = Modifier.ignoreTouchesWhile { isTransitionActive },
+                        onBack = { showPlayer = false },
+                        transitionSpec = { crossfade() },
+                        popTransitionSpec = { crossfade() },
+                        predictivePopTransitionSpec = { crossfade() },
+                        entryProvider = entryProvider {
+                            entry<SongListKey> {
+                                SongListScreen(
+                                    state = state,
+                                    filteredSongs = filteredSongs,
+                                    query = query,
+                                    listState = listState,
+                                    entrance = entrance,
+                                    onSongClick = player::play,
+                                    onOpenProject = onOpenProject,
+                                    onImport = onImport
+                                ) {
+                                    state.currentSong?.let { song ->
+                                        BottomMiniPlayer(
+                                            song = song,
+                                            isPlaying = state.isPlaying,
+                                            discAngle = discAngle,
+                                            onPlayPause = player::togglePlay,
+                                            onOpen = { showPlayer = true }
+                                        )
+                                    }
+                                }
+                            }
+                            entry<PlaySongKey> {
+                                PlaySongScreen(player, state, discAngle, onBack = { showPlayer = false })
                             }
                         }
-                    }
-                    entry<PlaySongKey> {
-                        PlaySongScreen(discAngle = discAngle, onBack = { showPlayer = false })
-                    }
+                    )
                 }
-            )
+                if (isTransitionActive) duringTransition()
+            }
             AppMessage(message, onMessageShown, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
-private fun crossfade() =
-    fadeIn(tween(TransitionMillis, easing = Decelerate)) togetherWith
-        fadeOut(tween(TransitionMillis, easing = Decelerate))
+private fun crossfade() = fadeIn(transitionTween()) togetherWith fadeOut(transitionTween())
+
+private fun Modifier.ignoreTouchesWhile(isBlocked: () -> Boolean) = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (isBlocked()) event.changes.forEach { it.consume() }
+        }
+    }
+}

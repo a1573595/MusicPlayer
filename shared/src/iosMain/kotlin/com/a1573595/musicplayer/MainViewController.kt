@@ -9,7 +9,7 @@ import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 
-fun MainViewController(): UIViewController {
+fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController {
     if (player.state.value.songs == null) player.reloadSongs()
 
     return ComposeUIViewController {
@@ -19,7 +19,8 @@ fun MainViewController(): UIViewController {
             player = player,
             onOpenProject = { openUrl(ProjectUrl) },
             message = message,
-            onMessageShown = { appMessage.value = null }
+            onMessageShown = { appMessage.value = null },
+            onStatusBarHidden = onStatusBarHidden
         )
     }
 }

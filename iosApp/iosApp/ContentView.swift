@@ -1,4 +1,3 @@
-import Shared
 import SwiftUI
 
 struct ContentView: View {
@@ -10,7 +9,7 @@ struct ContentView: View {
 
 private struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        HostController()
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

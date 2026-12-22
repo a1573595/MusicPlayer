@@ -1,39 +1,97 @@
 package com.a1573595.musicplayer.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.a1573595.musicplayer.TestPlayer
+import kotlin.math.floor
 import kotlin.test.assertEquals
 
 internal val PhonePortrait = DpSize(402.dp, 874.dp)
+internal val PhoneLandscape = DpSize(874.dp, 402.dp)
 
-/** Runs the whole app on a [TestPlayer] in a window of the given [size]. */
+/** The area that [appTest] gives to the app. */
+internal const val WindowTag = "test_window"
+
+/**
+ * Runs the whole app on a [TestPlayer] in a window of the given [size].
+ *
+ * @param back sends system back events.
+ * @param blocksBack false for iOS, where nothing stops the back gesture during a transition.
+ */
 @OptIn(ExperimentalTestApi::class)
 internal fun appTest(
     player: TestPlayer = TestPlayer(),
     size: DpSize = PhonePortrait,
+    fontScale: Float = 1f,
+    back: DirectNavigationEventInput = DirectNavigationEventInput(),
+    blocksBack: Boolean = true,
     onOpenProject: () -> Unit = {},
     onImport: (() -> Unit)? = null,
     test: ComposeUiTest.(TestPlayer) -> Unit
 ) = runComposeUiTest {
+    val dispatcherOwner = object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = NavigationEventDispatcher()
+    }
+    dispatcherOwner.navigationEventDispatcher.addInput(back)
+
     setContent {
-        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(size)) {
-            MusicPlayerApp(player.player, onOpenProject = onOpenProject, onImport = onImport)
+        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dispatcherOwner) {
+            Window(size, fontScale) {
+                MusicPlayerApp(
+                    player = player.player,
+                    onOpenProject = onOpenProject,
+                    onImport = onImport,
+                    duringTransition = { if (blocksBack) IgnoreBack() }
+                )
+            }
         }
     }
     test(player)
 }
+
+/**
+ * The same on every device: without system bars, and with a lower density where the device is smaller
+ * than [size], so that everything can be touched.
+ */
+@Composable
+private fun Window(size: DpSize, fontScale: Float, content: @Composable () -> Unit) = BoxWithConstraints {
+    val fit = minOf(1f, maxWidth / size.width, maxHeight / size.height)
+    // Quarter steps, so that a size does not lose a fraction of a dp when it is rounded to pixels.
+    val density = floor(LocalDensity.current.density * fit * 4) / 4
+
+    CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+        Box(Modifier.size(size).consumeWindowInsets(WindowInsets.screenInsets).testTag(WindowTag)) { content() }
+    }
+}
+
+@Composable
+private fun IgnoreBack() = NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) {}
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.node(tag: String) = onNodeWithTag(tag, useUnmergedTree = true)
@@ -45,5 +103,24 @@ internal fun ComposeUiTest.assertCount(expected: Int, tag: String) =
 /** Where the node is, including the part that is outside the window. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.bounds(tag: String): Rect = node(tag).fetchSemanticsNode().let {
-    Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
+    Rect(it.positionInRoot, it.size.toSize())
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.openPlayer() {
+    node(TestTags.MiniPlayer).performClick()
+    waitForIdle()
+    assertCount(0, TestTags.MiniPlayer)
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.assertOnPlayer() {
+    assertCount(1, TestTags.BackButton)
+    assertCount(0, TestTags.MiniPlayer)
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.assertOnList() {
+    assertCount(1, TestTags.MiniPlayer)
+    assertCount(0, TestTags.BackButton)
 }
