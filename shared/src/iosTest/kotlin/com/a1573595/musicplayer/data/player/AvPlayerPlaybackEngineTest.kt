@@ -4,6 +4,7 @@ import com.a1573595.musicplayer.TestFolder
 import com.a1573595.musicplayer.data.song.ImportedSongFiles
 import com.a1573595.musicplayer.domain.song.Song
 import kotlinx.coroutines.MainScope
+import platform.Foundation.NSURL
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +34,13 @@ class AvPlayerPlaybackEngineTest {
         for (id in listOf("file:noise.mp3", "file:noise.wav", "file:missing.mp3", "library:7")) {
             assertFalse(engine.open(song(id)), id)
         }
+    }
+
+    @Test
+    fun libraryAddressThatLeadsNowhere_doesNotOpen() {
+        val engine = AvPlayerPlaybackEngine(MainScope(), { NSURL(string = "ipod-library://item/item.mp3?id=7") }) {}
+
+        assertFalse(engine.open(song("library:7")))
     }
 
     @Test

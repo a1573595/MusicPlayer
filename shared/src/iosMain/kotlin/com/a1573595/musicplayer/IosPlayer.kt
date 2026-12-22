@@ -6,6 +6,7 @@ import com.a1573595.musicplayer.data.player.AvPlayerPlaybackEngine
 import com.a1573595.musicplayer.data.player.updateNowPlaying
 import com.a1573595.musicplayer.data.song.ImportedSongFiles
 import com.a1573595.musicplayer.data.song.IosSongRepository
+import com.a1573595.musicplayer.data.song.SystemMusicLibrary
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
 import com.a1573595.musicplayer.resources.Res
@@ -25,17 +26,18 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 
 private val scope = MainScope()
 
+private val songRepository =
+    IosSongRepository(ImportedSongFiles(), SystemMusicLibrary) { getString(Res.string.unknown) }
+
 /** Shown inside the app, because iOS has no toasts. */
 internal val appMessage = MutableStateFlow<String?>(null)
 
 /** The only player of the app: a rebuilt screen must not start a second one. */
 val player: PlaybackCoordinator by lazy {
-    val importedSongFiles = ImportedSongFiles()
-
     PlaybackCoordinator(
         queue = PlaybackQueue(),
-        engine = AvPlayerPlaybackEngine(scope, importedSongFiles::urlOf) { player.onEngineEvent(it) },
-        songRepository = IosSongRepository(importedSongFiles) { getString(Res.string.unknown) },
+        engine = AvPlayerPlaybackEngine(scope, songRepository::urlOf) { player.onEngineEvent(it) },
+        songRepository = songRepository,
         scope = scope,
         onPlaybackStart = {},
         onPlaybackUnavailable = {
@@ -45,6 +47,17 @@ val player: PlaybackCoordinator by lazy {
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
         addRemoteCommands(it)
         showReplacedSong(it)
+        reloadSongsOnReturn(it, scope)
+    }
+}
+
+/** Asks for the music library first, so that the list stays blank behind the question. */
+internal fun loadSongsForTheFirstTime() {
+    if (player.state.value.songs != null) return
+
+    scope.launch {
+        songRepository.requestLibraryAccess()
+        player.reloadSongs()
     }
 }
 

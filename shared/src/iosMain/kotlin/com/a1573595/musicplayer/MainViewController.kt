@@ -1,5 +1,6 @@
 package com.a1573595.musicplayer
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,21 +26,18 @@ fun removeFold() {
     fold = null
 }
 
-fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController {
-    if (player.state.value.songs == null) player.reloadSongs()
+fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController = ComposeUIViewController {
+    val message by appMessage.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { loadSongsForTheFirstTime() }
 
-    return ComposeUIViewController {
-        val message by appMessage.collectAsStateWithLifecycle()
-
-        MusicPlayerApp(
-            player = player,
-            onOpenProject = { openUrl(ProjectUrl) },
-            fold = fold,
-            message = message,
-            onMessageShown = { appMessage.value = null },
-            onStatusBarHidden = onStatusBarHidden
-        )
-    }
+    MusicPlayerApp(
+        player = player,
+        onOpenProject = { openUrl(ProjectUrl) },
+        fold = fold,
+        message = message,
+        onMessageShown = { appMessage.value = null },
+        onStatusBarHidden = onStatusBarHidden
+    )
 }
 
 private fun openUrl(url: String) {

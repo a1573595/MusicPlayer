@@ -19,6 +19,7 @@ import platform.AVFoundation.AVMetadataKeySpaceCommon
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.commonMetadata
 import platform.AVFoundation.metadataItemsFromArray
+import platform.AVFoundation.playable
 import platform.AVFoundation.stringValue
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
@@ -32,6 +33,9 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.timeIntervalSince1970
 
 private const val IdPrefix = "file:"
+
+/** Shorter audio is not listed: it cannot be told apart from what a damaged file still plays. */
+internal const val MinPlayableSeconds = 1
 
 internal data class DatedSong(val song: Song, val addedAt: Double)
 
@@ -82,8 +86,12 @@ internal fun playableSeconds(url: NSURL): Double? {
         // Kotlin turns a failed Objective-C initializer into this exception.
         return null
     }
-    return (file.length / file.fileFormat.sampleRate).takeIf { it >= 1 }
+    return (file.length / file.fileFormat.sampleRate).takeIf { it >= MinPlayableSeconds }
 }
+
+/** AVAudioFile is documented for files only, so an address in the music library is left to AVFoundation. */
+internal fun canPlay(url: NSURL): Boolean =
+    if (url.fileURL) playableSeconds(url) != null else AVURLAsset(url, null).playable
 
 private fun AVURLAsset.commonText(key: String?): String? =
     AVMetadataItem.metadataItemsFromArray(commonMetadata, key, AVMetadataKeySpaceCommon)

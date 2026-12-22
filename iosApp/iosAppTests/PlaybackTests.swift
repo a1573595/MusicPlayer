@@ -205,9 +205,62 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(state.songs?.map(\.name), ["B", "C"])
     }
 
+    func testReturnAfterAnEarlierSongWasDeleted_keepsPlayingAndKeepsTheOrder() async throws {
+        player.play(position: 1)
+        try await wait("B plays for 2 seconds") { self.player.progress() >= 2 }
+        try FileManager.default.removeItem(at: documents.appendingPathComponent("A.wav"))
+
+        leaveAndReturn()
+
+        try await wait("A is gone") {
+            XCTAssertTrue(self.state.isPlaying)
+            XCTAssertGreaterThanOrEqual(self.player.progress(), 2)
+            return self.state.songs?.map(\.name) == ["B", "C"]
+        }
+        XCTAssertEqual(state.currentSong?.name, "B")
+        try await wait("B plays on") { self.player.progress() >= 4 }
+
+        player.skipToNext()
+        try await wait("C plays") { self.state.isPlaying && self.state.currentSong?.name == "C" }
+    }
+
+    func testReturnAfterThePlayingSongWasDeleted_playsTheOneAfterIt() async throws {
+        player.play(position: 1)
+        try await wait("B plays for 3 seconds") { self.player.progress() >= 3 }
+        try FileManager.default.removeItem(at: documents.appendingPathComponent("B.wav"))
+        try await watch(seconds: 1) { XCTAssertTrue(self.state.isPlaying) }
+
+        leaveAndReturn()
+
+        try await wait("C plays from the start") {
+            self.state.currentSong?.name == "C" && self.state.isPlaying && self.player.progress() == 1
+        }
+        XCTAssertEqual(state.songs?.map(\.name), ["A", "C"])
+    }
+
+    func testFilePicker_doesNotReadTheSongsAgain_butTheNextReturnDoes() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let screen = try XCTUnwrap(scene.windows.first?.rootViewController)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.audio], asCopy: true)
+        try wav(seconds: 20).write(to: documents.appendingPathComponent("D.wav"))
+
+        await withCheckedContinuation { opened in screen.present(picker, animated: true) { opened.resume() } }
+        try await watch(seconds: 2) { XCTAssertEqual(self.state.songs?.count, 3) }
+        await screen.dismiss(animated: true)
+        try await watch(seconds: 2) { XCTAssertEqual(self.state.songs?.count, 3) }
+
+        leaveAndReturn()
+        try await wait("D is found") { self.state.songs?.map(\.name) == ["A", "B", "C", "D"] }
+    }
+
     // MARK: - Helpers
 
     private var state: PlaybackState { player.state.value as! PlaybackState }
+
+    private func leaveAndReturn() {
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: UIApplication.shared)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: UIApplication.shared)
+    }
 
     private func nowPlaying(_ key: String) -> Any? {
         MPNowPlayingInfoCenter.default().nowPlayingInfo?[key]

@@ -12,7 +12,10 @@ final class EdgeBackUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.launch()
-        try XCTSkipUnless(miniPlayer.waitForExistence(timeout: 15), "No songs in the Documents folder")
+        try XCTSkipUnless(
+            waitForElementBehindMusicPermission(miniPlayer, timeout: 15),
+            "No songs in the Documents folder"
+        )
         miniPlayer.tap()
         assertOnPlayer()
     }

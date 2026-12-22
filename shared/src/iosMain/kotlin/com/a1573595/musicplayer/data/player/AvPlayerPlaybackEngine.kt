@@ -2,7 +2,7 @@
 
 package com.a1573595.musicplayer.data.player
 
-import com.a1573595.musicplayer.data.song.playableSeconds
+import com.a1573595.musicplayer.data.song.canPlay
 import com.a1573595.musicplayer.domain.player.EngineEvent
 import com.a1573595.musicplayer.domain.player.PlaybackEngine
 import com.a1573595.musicplayer.domain.song.Song
@@ -73,7 +73,7 @@ internal class AvPlayerPlaybackEngine(
     }
 
     override fun open(song: Song): Boolean {
-        openedItem = urlOf(song)?.takeIf { playableSeconds(it) != null }?.let { AVPlayerItem(it) }
+        openedItem = urlOf(song)?.takeIf(::canPlay)?.let { AVPlayerItem(it) }
         this.song = song
         return openedItem != null
     }

@@ -14,13 +14,20 @@ import kotlinx.coroutines.Dispatchers
 internal class TestPlayer(songs: List<Song>? = testSongs(3)) {
     private var library = CompletableDeferred<List<Song>>()
 
+    /** How often the songs were read. */
+    var loads = 0
+        private set
+
     val engine = TestEngine { player.onEngineEvent(it) }
 
     val player: PlaybackCoordinator = PlaybackCoordinator(
         queue = PlaybackQueue(),
         engine = engine,
         songRepository = object : SongRepository {
-            override suspend fun loadSongs() = library.await()
+            override suspend fun loadSongs(): List<Song> {
+                loads++
+                return library.await()
+            }
         },
         scope = CoroutineScope(Dispatchers.Unconfined),
         onPlaybackStart = {},
