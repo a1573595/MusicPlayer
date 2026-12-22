@@ -78,7 +78,6 @@ internal fun VinylDisc(angle: () -> Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** One turn a second. It stops where it is, and goes on from there. */
 @Composable
 internal fun rememberDiscAngle(isTurning: Boolean): () -> Float {
     val angle = remember { mutableFloatStateOf(0f) }

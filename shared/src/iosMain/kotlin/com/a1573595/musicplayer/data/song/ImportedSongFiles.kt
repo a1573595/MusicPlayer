@@ -11,6 +11,9 @@ import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import platform.AVFAudio.AVAudioFile
 import platform.AVFoundation.AVMetadataCommonKeyArtist
 import platform.AVFoundation.AVMetadataCommonKeyTitle
@@ -47,6 +50,7 @@ internal data class ImportResult(val imported: Int, val failed: Int)
 /** The songs in the app's Documents folder. A song's id is `file:` and its path in that folder. */
 internal class ImportedSongFiles(private val folder: String = documentsFolder()) {
     private val fileManager = NSFileManager.defaultManager
+    private val oneAtATime = Dispatchers.IO.limitedParallelism(1)
 
     fun songs(unknownArtist: String): List<DatedSong> =
         paths().mapNotNull { path -> autoreleasepool { datedSong(path, unknownArtist) } }.toList()
@@ -58,9 +62,9 @@ internal class ImportedSongFiles(private val folder: String = documentsFolder())
      * Moves the songs into the folder, and deletes every copy that did not get there. A file that is there
      * already, under its own name or a numbered one, counts as imported.
      */
-    fun import(copies: List<NSURL>): ImportResult {
+    suspend fun import(copies: List<NSURL>): ImportResult = withContext(oneAtATime) {
         val imported = copies.count { copy -> autoreleasepool { import(copy) } }
-        return ImportResult(imported, failed = copies.size - imported)
+        ImportResult(imported, failed = copies.size - imported)
     }
 
     private fun import(copy: NSURL): Boolean = try {
@@ -91,7 +95,7 @@ internal class ImportedSongFiles(private val folder: String = documentsFolder())
 
         return generateSequence { paths.nextObject() as? String }
             // The Files app moves deleted files to Documents/.Trash.
-            .filterNot { path -> path.split('/').any { it.startsWith('.') } }
+            .filterNot { ".Trash" in it.split('/') }
     }
 
     private fun url(path: String) = NSURL.fileURLWithPath("$folder/$path")

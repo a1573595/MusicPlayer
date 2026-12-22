@@ -16,13 +16,10 @@ import com.a1573595.musicplayer.resources.no_song_found
 import com.a1573595.musicplayer.resources.unknown
 import com.a1573595.musicplayer.ui.SongImporter
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
@@ -39,7 +36,7 @@ private val songRepository =
 
 internal val songImporter = SongImporter { copies ->
     scope.launch {
-        val (imported, failed) = withContext(Dispatchers.IO) { importedSongFiles.import(copies) }
+        val (imported, failed) = importedSongFiles.import(copies)
         appMessage.value =
             if (failed == 0) getString(Res.string.imported, imported)
             else getString(Res.string.imported_with_failures, imported, failed)

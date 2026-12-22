@@ -2,6 +2,13 @@ package com.a1573595.musicplayer.data.song
 
 import com.a1573595.musicplayer.TestFolder
 import com.a1573595.musicplayer.domain.song.Song
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSThread
 import platform.Foundation.NSURL
@@ -26,7 +33,7 @@ class ImportedSongFilesTest {
 
     @Test
     fun taggedFile_usesItsTags() {
-        folder.addSong("a.mp3", title = "琥珀色的月台", artist = "北窗電台", seconds = 20)
+        folder.addSong("a.mp3", title = "琥珀色的月台", artist = "北窗電台", seconds = 20.0)
 
         val song = songs().single()
 
@@ -61,6 +68,7 @@ class ImportedSongFilesTest {
     @Test
     fun unplayableFiles_areNotListed_andNotDeleted() {
         folder.addSong("good.mp3")
+        folder.addSong("too short.mp3", seconds = 0.9)
         for (seed in 1..20) folder.addNoise("noise $seed.mp3", seed)
         folder.addNoise("noise.wav")
         folder.addNoise("notes.txt")
@@ -92,7 +100,7 @@ class ImportedSongFilesTest {
     fun import_keepsTheGoodFiles_andCountsTheBadOnes() {
         inbox.addSong("good 1.mp3")
         inbox.addNoise("bad.mp3")
-        inbox.addSong("too short.mp3", seconds = 0)
+        inbox.addSong("too short.mp3", seconds = 0.9)
         inbox.addSong("good 2.mp3")
 
         val result = import("good 1.mp3", "bad.mp3", "too short.mp3", "good 2.mp3")
@@ -115,6 +123,45 @@ class ImportedSongFilesTest {
 
         assertEquals(3, folder.files().size, "${folder.files()}")
         assertEquals(emptySet(), inbox.files())
+    }
+
+    @Test
+    fun songWhoseNameStartsWithADot_isListed_andNotCopiedAgain() {
+        val name = "...Baby One More Time.mp3"
+
+        repeat(2) {
+            inbox.addSong(name)
+
+            assertEquals(ImportResult(imported = 1, failed = 0), import(name))
+            assertEquals(listOf("file:$name"), songs().map { it.id })
+        }
+        assertEquals(setOf(name), folder.files())
+    }
+
+    @Test
+    fun secondImport_waitsUntilTheFirstIsDone() = runBlocking {
+        inbox.addSong("a.mp3")
+        inbox.addSong("b.mp3")
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstMayGoOn = CompletableDeferred<Unit>()
+        val secondStarted = CompletableDeferred<Unit>()
+
+        val first = launch(Dispatchers.IO) {
+            files.import(copies("a.mp3") {
+                firstStarted.complete(Unit)
+                runBlocking { firstMayGoOn.await() }
+            })
+        }
+        firstStarted.await()
+        val second = launch(Dispatchers.IO) {
+            files.import(copies("b.mp3") { secondStarted.complete(Unit) })
+        }
+        val overlap = withTimeoutOrNull(1_000) { secondStarted.await() }
+        firstMayGoOn.complete(Unit)
+        joinAll(first, second)
+
+        assertNull(overlap, "the second import started during the first")
+        assertEquals(setOf("a.mp3", "b.mp3"), folder.files())
     }
 
     @Test
@@ -179,7 +226,17 @@ class ImportedSongFilesTest {
     }
 
     private fun import(vararg names: String) =
-        files.import(names.map { NSURL.fileURLWithPath("${inbox.path}/$it") })
+        runBlocking { files.import(names.map { NSURL.fileURLWithPath("${inbox.path}/$it") }) }
+
+    /** One copy that calls [onRead] when the import gets to it. */
+    private fun copies(name: String, onRead: () -> Unit) = object : AbstractList<NSURL>() {
+        override val size = 1
+
+        override fun get(index: Int): NSURL {
+            onRead()
+            return NSURL.fileURLWithPath("${inbox.path}/$name")
+        }
+    }
 
     private fun songs() = files.songs("unknown").map { it.song }
 

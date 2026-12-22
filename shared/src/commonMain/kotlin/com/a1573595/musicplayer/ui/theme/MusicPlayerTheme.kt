@@ -14,7 +14,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Opacity of the repeat and random icons while they are off. */
 internal const val InactiveControlAlpha = 0.6f
 
 /** Colors of the artwork that have no matching Material role. */

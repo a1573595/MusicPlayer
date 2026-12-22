@@ -33,7 +33,6 @@ import kotlin.random.Random
 private const val HeartIntervalMillis = 300L
 private const val HeartFlightMillis = 2000
 
-/** The curve of one heart, as fractions of the area. */
 private class HeartPath {
     private val control1 = Offset(Random.nextFloat(), Random.nextFloat())
     private val control2 = Offset(Random.nextFloat() / 2, Random.nextFloat() / 2)
@@ -48,7 +47,6 @@ private class HeartPath {
     }
 }
 
-/** Sends a heart from [origin] up to the top edge every 300 ms while [isActive]. */
 @Composable
 internal fun FloatingHearts(isActive: Boolean, origin: () -> Offset, modifier: Modifier = Modifier) {
     val hearts = remember { mutableStateListOf<HeartPath>() }

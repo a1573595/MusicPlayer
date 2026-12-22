@@ -3,7 +3,6 @@ import MediaPlayer
 import Shared
 import XCTest
 
-/// Plays real files with the app's own player.
 @MainActor
 final class PlaybackTests: XCTestCase {
     private let player = IosPlayerKt.player

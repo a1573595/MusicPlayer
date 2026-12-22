@@ -16,7 +16,6 @@ private const val RowDelayMillis = 120
 private const val AnimatedRows = 20
 private const val TotalMillis = RowMillis + RowDelayMillis * AnimatedRows
 
-/** Rows drop into place one after the other, once, when the first songs arrive. */
 internal class ListEntrance(isDone: Boolean) {
     private val elapsed = Animatable(if (isDone) TotalMillis.toFloat() else 0f)
 

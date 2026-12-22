@@ -36,12 +36,12 @@ class TestFolder {
         relativePath: String,
         title: String? = null,
         artist: String? = null,
-        seconds: Int = 2,
+        seconds: Double = 2.0,
         createdAt: Double? = null
     ) {
         val frame = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0) + ByteArray(413)
         var bytes = id3Tag(title, artist)
-        repeat(seconds * 44100 / 1152 + 1) { bytes += frame }
+        repeat((seconds * 44100 / 1152).toInt() + 1) { bytes += frame }
         write(relativePath, bytes)
 
         if (createdAt != null) {

@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 
-/** Below this height the player puts the disc beside the controls. */
 internal val StackedPlayerMinHeight = 480.dp
 
 /** A half-open hinge. On many devices its [bounds] have no width or no height, and it still counts. */

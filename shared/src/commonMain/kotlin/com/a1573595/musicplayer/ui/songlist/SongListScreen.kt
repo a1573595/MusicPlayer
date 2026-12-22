@@ -214,7 +214,6 @@ private fun listBottomPadding(bottomBarHeight: Int) = with(LocalDensity.current)
     ).toDp()
 }
 
-/** Takes less and less height as [state] collapses, and gives the rest to what is below. */
 @OptIn(ExperimentalMaterial3Api::class)
 private fun Modifier.collapsing(state: TopAppBarState) = clipToBounds()
     .layout { measurable, constraints ->

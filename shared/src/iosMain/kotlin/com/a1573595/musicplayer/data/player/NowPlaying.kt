@@ -8,7 +8,6 @@ import platform.MediaPlayer.MPNowPlayingInfoCenter
 import platform.MediaPlayer.MPNowPlayingInfoPropertyElapsedPlaybackTime
 import platform.MediaPlayer.MPNowPlayingInfoPropertyPlaybackRate
 
-/** Tells the Lock Screen and Control Center what is playing. */
 internal fun updateNowPlaying(song: Song?, seconds: Double, isPlaying: Boolean) {
     MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = song?.let {
         mapOf(
