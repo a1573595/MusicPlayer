@@ -2,7 +2,7 @@
 agp = "9.4.1"
 android-minSdk = "24"
 android-targetSdk = "36"
-androidx-activity = "1.13.0"
+androidx-activity = "1.13.1"
 androidx-appcompat = "1.7.1"
 androidx-cardview = "1.0.0"
 androidx-compose-bom = "2026.05.00"
@@ -27,6 +27,7 @@ timber = "5.0.1"
 truth = "1.4.5"
 
 [libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activity" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
 androidx-cardview = { module = "androidx.cardview:cardview", version.ref = "androidx-cardview" }

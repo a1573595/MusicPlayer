@@ -46,6 +46,7 @@ internal val WindowInsets.Companion.screenInsets: WindowInsets
 
 /**
  * @param onImport null where songs cannot be imported, which removes the import buttons.
+ * @param homeRequests a count that returns to the song list each time it grows.
  * @param duringTransition composed only while one screen turns into the other. Use it to block the
  * system back button, which blocking touches does not cover.
  */
@@ -57,6 +58,7 @@ fun MusicPlayerApp(
     message: String? = null,
     onMessageShown: () -> Unit = {},
     onStatusBarHidden: (Boolean) -> Unit = {},
+    homeRequests: Int = 0,
     duringTransition: @Composable () -> Unit = {}
 ) {
     val state by player.state.collectAsStateWithLifecycle()
@@ -72,6 +74,9 @@ fun MusicPlayerApp(
     val isFirstLoad = remember { state.songs == null }
     LaunchedEffect(state.songs == null) {
         if (isFirstLoad && state.songs?.isEmpty() == true) showPlayer = false
+    }
+    LaunchedEffect(homeRequests) {
+        if (homeRequests > 0) showPlayer = false
     }
     LaunchedEffect(showPlayer) { onStatusBarHidden(showPlayer) }
 

@@ -51,6 +51,7 @@ internal fun appTest(
     fontScale: Float = 1f,
     back: DirectNavigationEventInput = DirectNavigationEventInput(),
     blocksBack: Boolean = true,
+    homeRequests: () -> Int = { 0 },
     onOpenProject: () -> Unit = {},
     onImport: (() -> Unit)? = null,
     test: ComposeUiTest.(TestPlayer) -> Unit
@@ -67,6 +68,7 @@ internal fun appTest(
                     player = player.player,
                     onOpenProject = onOpenProject,
                     onImport = onImport,
+                    homeRequests = homeRequests(),
                     duringTransition = { if (blocksBack) IgnoreBack() }
                 )
             }

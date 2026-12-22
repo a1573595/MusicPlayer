@@ -2,6 +2,7 @@ package com.a1573595.musicplayer.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
@@ -116,6 +117,21 @@ class NavigationTest {
             runOnUiThread { back.backCompleted() }
             mainClock.advanceTimeBy(2_000)
             assertOnList()
+        }
+    }
+
+    @Test
+    fun everyHomeRequest_returnsToTheList() {
+        var requests by mutableIntStateOf(0)
+        appTest(homeRequests = { requests }) {
+            repeat(2) {
+                openPlayer()
+                assertOnPlayer()
+
+                requests++
+                waitForIdle()
+                assertOnList()
+            }
         }
     }
 

@@ -2,6 +2,7 @@ package com.a1573595.musicplayer.ui.songlist
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -18,6 +19,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.a1573595.musicplayer.TestPlayer
+import com.a1573595.musicplayer.resources.Res
+import com.a1573595.musicplayer.resources.open_project_page
+import com.a1573595.musicplayer.resources.search_song
 import com.a1573595.musicplayer.testSong
 import com.a1573595.musicplayer.testSongs
 import com.a1573595.musicplayer.ui.TestTags
@@ -25,6 +29,9 @@ import com.a1573595.musicplayer.ui.appTest
 import com.a1573595.musicplayer.ui.assertCount
 import com.a1573595.musicplayer.ui.bounds
 import com.a1573595.musicplayer.ui.node
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -82,7 +89,9 @@ class SongListScreenTest {
     fun infoButton_opensTheProjectPage() {
         var opens = 0
         appTest(onOpenProject = { opens++ }) {
-            node(TestTags.SearchInfo).performClick()
+            onNodeWithTag(TestTags.SearchInfo)
+                .assertContentDescriptionEquals(text(Res.string.open_project_page))
+                .performClick()
             assertEquals(1, opens)
         }
     }
@@ -98,7 +107,7 @@ class SongListScreenTest {
 
     @Test
     fun hint_isShownOnlyWhileTheSearchIsEmpty() = appTest {
-        assertCount(1, TestTags.SearchHint)
+        node(TestTags.SearchHint).assertTextEquals(text(Res.string.search_song))
         node(TestTags.SearchInput).performTextInput("a")
         assertCount(0, TestTags.SearchHint)
     }
@@ -235,6 +244,8 @@ class SongListScreenTest {
         mainClock.advanceTimeByFrame()
         assertEquals(end, tops(), "the rows do not fall again")
     }
+
+    private fun text(resource: StringResource) = runBlocking { getString(resource) }
 
     /** Starts in the middle, because the mini player covers the lower end of the list. */
     private fun ComposeUiTest.scrollDownTheList() {

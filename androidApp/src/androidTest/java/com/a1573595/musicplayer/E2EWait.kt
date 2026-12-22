@@ -1,0 +1,44 @@
+package com.a1573595.musicplayer
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.os.SystemClock
+
+const val E2E_WAIT_TIMEOUT_MILLIS = 10_000L
+const val E2E_TEST_TIMEOUT_MILLIS = 30_000L
+
+private const val E2E_POLL_INTERVAL_MILLIS = 50L
+
+fun waitUntil(description: String, condition: () -> Boolean) {
+    val deadline = SystemClock.elapsedRealtime() + E2E_WAIT_TIMEOUT_MILLIS
+
+    do {
+        if (condition()) return
+        SystemClock.sleep(E2E_POLL_INTERVAL_MILLIS)
+    } while (SystemClock.elapsedRealtime() < deadline)
+
+    throw AssertionError("Timed out waiting for $description")
+}
+
+fun <T : Activity> Instrumentation.waitForActivity(activityClass: Class<T>, trigger: () -> Unit): T {
+    val monitor = addMonitor(activityClass.name, null, false)
+
+    try {
+        trigger()
+
+        val activity = waitForMonitorWithTimeout(monitor, E2E_WAIT_TIMEOUT_MILLIS)
+            ?: throw AssertionError("Timed out waiting for ${activityClass.simpleName}")
+
+        return checkNotNull(activityClass.cast(activity))
+    } finally {
+        removeMonitor(monitor)
+    }
+}
+
+fun <T : Activity> Instrumentation.launchActivity(activityClass: Class<T>): T =
+    waitForActivity(activityClass) {
+        targetContext.startActivity(
+            Intent(targetContext, activityClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }

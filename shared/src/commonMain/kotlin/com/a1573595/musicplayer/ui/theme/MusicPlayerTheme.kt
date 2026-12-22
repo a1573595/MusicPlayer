@@ -84,7 +84,7 @@ private val MusicPlayerTypography = Typography(
 )
 
 @Composable
-internal fun MusicPlayerTheme(
+fun MusicPlayerTheme(
     isDark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
