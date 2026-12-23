@@ -44,6 +44,7 @@ Every flow starts the app itself and needs no other flow before it. `permission`
 | `back_to_exit` | Android | Back leaves only when pressed twice within two seconds |
 | `survives_recreation` | Android | Repeat, and a paused song after its notification was cancelled, survive a rotation |
 | `double_tap` | Android | Two quick taps on the mini player or the back button act once |
+| `widget` | Android, `--include-tags android_widget` | A song started in the app shows on the home screen widget, whose buttons and title work. Add the widget to the home screen by hand first |
 
 ## Scripts
 
