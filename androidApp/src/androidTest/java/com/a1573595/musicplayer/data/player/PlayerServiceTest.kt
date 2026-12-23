@@ -219,6 +219,19 @@ class PlayerServiceTest {
         waitUntil("the service to stop") { serviceRecord().isEmpty() }
     }
 
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun notificationCancel_afterTheAppIsSwipedAway_stopsTheService() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+        onMain { startFromWidget(WidgetCommand.Play, shown) }
+        waitUntilPlaying(shown)
+        swipeTheAppAway()
+        assertTrue(state.isPlaying)
+
+        tapInNotification(PlayerService.NOTIFICATION_CANCEL)
+
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+    }
+
     @Test(timeout = 2 * TOAST_QUEUE_MILLIS)
     fun widgetPlay_whenEveryFileIsDeleted_showsOneMessage() {
         val songs = openThreeSongsAndForgetThem()

@@ -67,6 +67,7 @@ class PlayerService : Service() {
 
     private lateinit var notificationFactory: PlaybackNotificationFactory
     private var watchJob: Job? = null
+    private var lastStartId = 0
     private var runningWidgetCommands = 0
     private var wasWantedBeforeWidget = false
 
@@ -82,6 +83,9 @@ class PlayerService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent) {
         super.onTaskRemoved(rootIntent)
+
+        // Android 8.1 and earlier count this as a start, and stopSelf only works with the last one.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) lastStartId++
 
         if (!player.state.value.isPlaying && runningWidgetCommands == 0) {
             app.serviceWanted.value = false
@@ -100,13 +104,14 @@ class PlayerService : Service() {
             runFromWidget(it, intent?.getStringExtra(EXTRA_SHOWN_SONG_ID))
         }
 
+        lastStartId = startId
         watchJob?.cancel()
         watchJob = serviceScope.launch {
             val notificationJob = launch { updateNotification() }
             app.serviceWanted.first { !it }
             notificationJob.cancel()
             ServiceCompat.stopForeground(this@PlayerService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf(startId)
+            stopSelf(lastStartId)
         }
 
         return START_NOT_STICKY
