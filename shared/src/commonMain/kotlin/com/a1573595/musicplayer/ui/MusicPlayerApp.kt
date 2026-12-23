@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -129,8 +130,11 @@ fun MusicPlayerApp(
             }
 
             if (layout.isSideBySide) {
-                Box(Modifier.width(layout.listWidth).align(AbsoluteAlignment.TopLeft)) {
-                    songList(insets.only(WindowInsetsSides.Left + WindowInsetsSides.Vertical)) {}
+                // As in SharedTransitionLayout: in Compose 1.13.0 a list state that was in one gets stuck outside.
+                LookaheadScope {
+                    Box(Modifier.width(layout.listWidth).align(AbsoluteAlignment.TopLeft)) {
+                        songList(insets.only(WindowInsetsSides.Left + WindowInsetsSides.Vertical)) {}
+                    }
                 }
                 if (layout.verticalFold == null) {
                     VerticalDivider(

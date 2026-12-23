@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -50,7 +51,37 @@ class WindowChangeTest {
     }
 
     @Test
-    fun searchBar_stillHidesOnScroll() = changeTest(TestPlayer(testSongs(60))) {
+    fun list_stillScrollsToBothEnds() = changeTest(TestPlayer(testSongs(30))) {
+        for (size in listOf(Wide, Narrow, Wide, Narrow)) {
+            resize(size)
+
+            repeat(5) {
+                node(TestTags.SongList).performTouchInput { swipeUp(startY = centerY) }
+                mainClock.advanceTimeBy(2_000)
+            }
+            node(TestTags.songItem("Song 30")).assertIsDisplayed()
+
+            repeat(5) {
+                node(TestTags.SongList).performTouchInput { swipeDown(endY = centerY) }
+                mainClock.advanceTimeBy(2_000)
+            }
+            node(TestTags.songItem("Song 1")).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun search_stillFiltersTheList() =changeTest(TestPlayer(testSongs(30))) {
+        for ((size, song) in listOf(Wide to "Song 29", Narrow to "Song 28", Wide to "Song 27")) {
+            resize(size)
+            node(TestTags.SearchInput).performTextReplacement(song)
+            mainClock.advanceTimeBy(500)
+            node(TestTags.songItem(song)).assertIsDisplayed()
+            assertCount(0, TestTags.songItem("Song 1"))
+        }
+    }
+
+    @Test
+    fun searchBar_stillHidesOnScroll() =changeTest(TestPlayer(testSongs(60))) {
         for (size in listOf(Wide, Narrow, Wide)) {
             resize(size)
             val search = bounds(TestTags.SearchInput)
