@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
@@ -109,7 +110,8 @@ class PlayerWidgetTest {
 
     @Test
     fun everySize_keepsTheButtonsWholeAndTheTitleVisible() {
-        val rows = listOf(Size(276, 51), Size(378, 91)) + if (hasLayoutPerSize) listOf(Size(180, 51)) else emptyList()
+        val rows = listOf(Size(276, 51), Size(378, 91), Size(553, 51)) +
+            if (hasLayoutPerSize) listOf(Size(180, 51)) else emptyList()
         val stacks = listOf(Size(180, 102), Size(203, 102), Size(276, 102), Size(276, 200))
         val wides = listOf(Size(300, 140), Size(310, 200), Size(390, 200))
 
@@ -118,6 +120,20 @@ class PlayerWidgetTest {
             for (size in stacks) assertLayout("stack", size, fontScale)
             for (size in wides) assertLayout(if (hasLayoutPerSize) "wide" else "stack", size, fontScale)
         }
+    }
+
+    /** What the Pixel launcher gives it in landscape. */
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Test
+    fun narrowSizeWithRoomForTwoLines_showsAShortTitleWhole() {
+        val size = Size(212, 92)
+
+        for (fontScale in listOf(1f, 1.3f)) {
+            assertLayout("stack", size, fontScale)
+            val title = render(size, stateOf(song.copy(name = "E2E Charlie")), fontScale).title
+            assertEquals("at $fontScale", 0, title.layout.getEllipsisCount(0))
+        }
+        assertLayout("row", size, fontScale = 2f)
     }
 
     @Test

@@ -33,6 +33,10 @@ private const val WideMinHeight = 140f
 private const val StackChrome = 64f
 private const val WideChrome = 80f
 
+/** Heights in font sizes, for Chinese, whose lines are taller. The space below a single line may be cut. */
+private const val OneLine = 1.3f
+private const val TwoLines = 2 * 1.45f
+
 /** Android stops the app when a broadcast takes 10 seconds. */
 private const val MaxReadingMillis = 8_000L
 
@@ -93,15 +97,17 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         put(SizeF(180f, RowMinHeight), row(isNarrow = true))
         put(SizeF(270f, RowMinHeight), row())
 
-        for (width in listOf(180f, 270f)) {
-            put(SizeF(width, StackMinHeight), stack(titleLines = 1))
-            val tall = StackChrome + twoLines(fontSize = 16f)
-            // A taller one would be closer than the wide layout in a widget that is wide enough for that.
-            if (tall <= WideMinHeight) put(SizeF(width, tall), stack(titleLines = 2))
+        // The narrow row has no room for the title, so the narrow stack takes over as soon as one line fits.
+        put(SizeF(180f, minOf(StackMinHeight, StackChrome + OneLine * inDp(16f))), stack(titleLines = 1))
+        put(SizeF(270f, StackMinHeight), stack(titleLines = 1))
+        val tall = StackChrome + TwoLines * inDp(16f)
+        // A taller one would be closer than the wide layout in a widget that is wide enough for that.
+        if (tall <= WideMinHeight) {
+            for (width in listOf(180f, 270f)) put(SizeF(width, tall), stack(titleLines = 2))
         }
 
         put(SizeF(300f, WideMinHeight), wide(titleLines = 1))
-        put(SizeF(300f, maxOf(WideMinHeight, WideChrome + twoLines(fontSize = 18f))), wide(titleLines = 2))
+        put(SizeF(300f, maxOf(WideMinHeight, WideChrome + TwoLines * inDp(18f))), wide(titleLines = 2))
     }
 
     /**
@@ -144,10 +150,9 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         setOnClickPendingIntent(android.R.id.background, openApp)
     }
 
-    /** In dp. Chinese lines are 1.45 times the font size, which is more than Latin ones. */
-    private fun twoLines(fontSize: Float): Float {
+    private fun inDp(fontSize: Float): Float {
         val metrics = context.resources.displayMetrics
-        return 2 * 1.45f * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize, metrics) / metrics.density
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize, metrics) / metrics.density
     }
 
     private fun commandIntent(command: WidgetCommand): PendingIntent {
