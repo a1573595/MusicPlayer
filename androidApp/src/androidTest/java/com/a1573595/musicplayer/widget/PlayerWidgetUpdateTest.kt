@@ -1,0 +1,166 @@
+package com.a1573595.musicplayer.widget
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.a1573595.musicplayer.PlayerApplication
+import com.a1573595.musicplayer.R
+import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.domain.song.Song
+import com.a1573595.musicplayer.grantE2EPermissions
+import com.a1573595.musicplayer.replaceSongsForE2E
+import com.a1573595.musicplayer.shell
+import com.a1573595.musicplayer.stopPlayerServiceForE2E
+import com.a1573595.musicplayer.waitUntil
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val HostId = 24
+private const val SettleMillis = 2_000L
+
+/** Holds a real widget, so what is checked is what Android delivers to a launcher. */
+@RunWith(AndroidJUnit4::class)
+class PlayerWidgetUpdateTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as PlayerApplication
+    private val audioFiles = mutableListOf<TestAudioFile>()
+    private val shown = mutableListOf<String>()
+    private val host = RecordingHost(app) { shown += it }
+    private val openApp = "${app.getString(R.string.widget_open_app)}, no buttons"
+    private val noSong = "${app.getString(R.string.no_song_found)}, no buttons"
+
+    @Before
+    fun setUp() {
+        instrumentation.grantE2EPermissions()
+        instrumentation.shell("appwidget grantbind --package ${app.packageName} --user 0")
+        app.stopPlayerServiceForE2E()
+    }
+
+    @After
+    fun tearDown() {
+        onMain { host.deleteHost() }
+        instrumentation.shell("appwidget revokebind --package ${app.packageName} --user 0")
+        audioFiles.forEach { it.delete() }
+        app.stopPlayerServiceForE2E()
+    }
+
+    @Test
+    fun playPauseSkipAndEmptyList_changeTheWidget() {
+        val (first, second) = readTwoSongs()
+        addWidget()
+        waitUntilShown("$first, Play")
+
+        onMain { app.player.play() }
+        waitUntilShown("$first, Pause")
+        onMain { app.player.pause() }
+        waitUntilShown("$first, Play")
+        onMain { app.player.skipToNext() }
+        waitUntilShown("$second, Pause")
+        onMain { app.player.pause() }
+        app.replaceSongsForE2E(emptyList())
+        waitUntilShown(noSong)
+    }
+
+    /** New views would lose a tap that is under way. */
+    @Test
+    fun update_keepsTheViews() {
+        val (first) = readTwoSongs()
+        val widget = addWidget()
+        waitUntilShown("$first, Play")
+        val before = onMain { widget.findViewById<View>(R.id.widget_title) }
+
+        onMain { app.player.play() }
+
+        waitUntilShown("$first, Pause")
+        assertSame(before, onMain { widget.findViewById<View>(R.id.widget_title) })
+    }
+
+    @Test
+    fun songsThatAreNotReadYet_leaveTheWidgetAlone() {
+        val (first) = readTwoSongs()
+        addWidget()
+        waitUntilShown("$first, Play")
+        SystemClock.sleep(SettleMillis)
+        val before = onMain { shown.toList() }
+
+        app.replaceSongsForE2E(null)
+
+        SystemClock.sleep(SettleMillis)
+        assertEquals(before, onMain { shown.toList() })
+    }
+
+    @Test
+    fun addedBeforeTheSongsAreRead_asksToOpenTheApp_thenShowsTheFirstSong() {
+        val (first) = readTwoSongs()
+        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
+        app.replaceSongsForE2E(null)
+
+        addWidget()
+
+        waitUntilShown("$first, Play")
+        assertEquals(listOf(openApp, "$first, Play"), onMain { shown.distinct() })
+    }
+
+    private fun readTwoSongs(): List<String> {
+        val titles = listOf("First", "Second").map { name ->
+            TestAudioFile.insert(app, "$name ${System.currentTimeMillis()}", durationSeconds = 60)
+                .also { audioFiles += it }
+                .title
+        }
+        onMain { app.player.reloadSongs() }
+        waitUntil("the two songs to be read") { !app.player.state.value.isLoading && titles.all(::isRead) }
+        return app.player.state.value.songs.orEmpty().take(2).map { it.name }
+    }
+
+    private fun isRead(title: String) = app.player.state.value.songs.orEmpty().any { it.name == title }
+
+    private fun addWidget() = onMain {
+        host.startListening()
+        val manager = AppWidgetManager.getInstance(app)
+        val id = host.allocateAppWidgetId()
+        assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(app, PlayerWidget::class.java)))
+        host.createView(app, id, manager.getAppWidgetInfo(id))
+    }
+
+    private fun waitUntilShown(content: String) =
+        waitUntil("the widget to show $content") { onMain { shown.lastOrNull() } == content }
+
+    private fun <T> onMain(action: () -> T): T {
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(action) }
+        return checkNotNull(result).getOrThrow()
+    }
+}
+
+private class RecordingHost(context: Context, private val onShow: (String) -> Unit) : AppWidgetHost(context, HostId) {
+    override fun onCreateView(context: Context, id: Int, info: AppWidgetProviderInfo?): AppWidgetHostView =
+        object : AppWidgetHostView(context) {
+            override fun updateAppWidget(views: RemoteViews?) {
+                super.updateAppWidget(views)
+                // Without views it shows the initial layout.
+                if (views != null) onShow(content())
+            }
+        }
+
+    private fun View.content(): String {
+        val buttons = findViewById<View>(R.id.widget_buttons)
+        val play = findViewById<View>(R.id.widget_play)
+
+        return findViewById<TextView>(R.id.widget_title).text.toString() + ", " +
+            if (buttons.visibility == View.VISIBLE) play.contentDescription else "no buttons"
+    }
+}

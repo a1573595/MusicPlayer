@@ -17,8 +17,13 @@ import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.common.format.toSystemText
 import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.data.player.openAppIntent
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.domain.player.WidgetCommand
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val RowMinHeight = 50f
 private const val StackMinHeight = 100f
@@ -28,9 +33,27 @@ private const val WideMinHeight = 140f
 private const val StackChrome = 64f
 private const val WideChrome = 80f
 
+/** Android stops the app when a broadcast takes 10 seconds. */
+private const val MaxReadingMillis = 8_000L
+
 class PlayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
-        updateAll(context, (context.applicationContext as PlayerApplication).player.state.value)
+        val app = context.applicationContext as PlayerApplication
+        val canReadSongs = app.canReadSongs()
+        updateAll(app, if (canReadSongs) app.player.state.value else PlaybackState())
+
+        if (canReadSongs && app.player.state.value.songs == null) keepProcessWhileReading(app.player)
+    }
+
+    /** The app draws the widget when the songs are there. Without this Android may end the process before that. */
+    private fun keepProcessWhileReading(player: PlaybackCoordinator) {
+        val broadcast = goAsync()
+        if (!player.state.value.isLoading) player.reloadSongs()
+
+        MainScope().launch {
+            withTimeoutOrNull(MaxReadingMillis) { player.state.first { it.songs != null } }
+            broadcast.finish()
+        }
     }
 
     companion object {
@@ -46,7 +69,7 @@ class PlayerWidget : AppWidgetProvider() {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 RemoteViews(layouts.bySize())
             } else {
-                RemoteViews(layouts.row(), layouts.stack(titleLines = 1))
+                layouts.byOrientation()
             }
         }
     }
@@ -81,17 +104,22 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         put(SizeF(300f, maxOf(WideMinHeight, WideChrome + twoLines(fontSize = 18f))), wide(titleLines = 2))
     }
 
-    fun row(isNarrow: Boolean = false) = layout(R.layout.widget_row, titleLines = 1).apply {
+    /**
+     * The resources hold the row for landscape. A pair of [RemoteViews] would do the same, but Android 7 makes new
+     * views for a pair at every update, which loses a tap that is under way.
+     */
+    fun byOrientation() = layout(R.layout.widget_by_orientation, if (song == null) 2 else 1)
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun row(isNarrow: Boolean = false) = layout(R.layout.widget_row, titleLines = 1).apply {
         val padding = (4 * context.resources.displayMetrics.density).toInt()
         setViewPadding(R.id.widget_play, padding, padding, padding, padding)
         // Both widths set these, because Android keeps the views when a widget goes from one to the other.
         setViewVisibility(R.id.widget_disc, if (isNarrow) View.GONE else View.VISIBLE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            setViewLayoutWidth(R.id.widget_buttons, if (isNarrow) 144f else 168f, TypedValue.COMPLEX_UNIT_DIP)
-        }
+        setViewLayoutWidth(R.id.widget_buttons, if (isNarrow) 144f else 168f, TypedValue.COMPLEX_UNIT_DIP)
     }
 
-    fun stack(titleLines: Int) = layout(R.layout.widget_stack, if (song == null) 2 else titleLines)
+    private fun stack(titleLines: Int) = layout(R.layout.widget_stack, if (song == null) 2 else titleLines)
 
     private fun wide(titleLines: Int) = layout(R.layout.widget_wide, if (song == null) 2 else titleLines)
 

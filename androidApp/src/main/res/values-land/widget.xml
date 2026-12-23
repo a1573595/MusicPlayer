@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="widget_by_orientation" type="layout">@layout/widget_row</item>
+    <dimen name="widget_play_padding">4dp</dimen>
+</resources>
