@@ -107,7 +107,7 @@ internal fun PlaySongScreen(
                     )
                 }
             }
-            FloatingHearts(
+            FloatingNotes(
                 isActive = state.isPlaying && isVisible,
                 origin = {
                     val source = placedDisc?.takeIf { it.isAttached }

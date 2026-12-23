@@ -23,17 +23,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.resources.Res
-import com.a1573595.musicplayer.resources.ic_heart
+import com.a1573595.musicplayer.resources.ic_note_double
+import com.a1573595.musicplayer.resources.ic_note_single
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.theme.LocalVinylColors
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import kotlin.random.Random
 
-private const val HeartIntervalMillis = 300L
-private const val HeartFlightMillis = 2000
+private const val NoteIntervalMillis = 700L
+private const val NoteFlightMillis = 4000
 
-private class HeartPath {
+private class FloatingNote(val isDouble: Boolean) {
     private val control1 = Offset(Random.nextFloat(), Random.nextFloat())
     private val control2 = Offset(Random.nextFloat() / 2, Random.nextFloat() / 2)
     private val end = Offset(Random.nextFloat(), 0f)
@@ -48,48 +49,53 @@ private class HeartPath {
 }
 
 @Composable
-internal fun FloatingHearts(isActive: Boolean, origin: () -> Offset, modifier: Modifier = Modifier) {
-    val hearts = remember { mutableStateListOf<HeartPath>() }
+internal fun FloatingNotes(
+    isActive: Boolean,
+    origin: () -> Offset,
+    modifier: Modifier = Modifier,
+    isNextDouble: () -> Boolean = Random::nextBoolean
+) {
+    val notes = remember { mutableStateListOf<FloatingNote>() }
     var area by remember { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(isActive) {
         while (isActive) {
-            hearts += HeartPath()
-            delay(HeartIntervalMillis)
+            notes += FloatingNote(isNextDouble())
+            delay(NoteIntervalMillis)
         }
     }
 
     Box(modifier.fillMaxSize().onSizeChanged { area = it }) {
-        hearts.forEach { path ->
-            key(path) {
-                Heart(path, origin, { area }, onEnd = { hearts -= path })
+        notes.forEach { note ->
+            key(note) {
+                Note(note, origin, { area }, onEnd = { notes -= note })
             }
         }
     }
 }
 
 @Composable
-private fun Heart(path: HeartPath, origin: () -> Offset, area: () -> IntSize, onEnd: () -> Unit) {
+private fun Note(note: FloatingNote, origin: () -> Offset, area: () -> IntSize, onEnd: () -> Unit) {
     val fraction = remember { Animatable(0f) }
     val start = remember { origin() }
 
     LaunchedEffect(Unit) {
-        fraction.animateTo(1f, tween(HeartFlightMillis, easing = FastOutSlowInEasing))
+        fraction.animateTo(1f, tween(NoteFlightMillis, easing = FastOutSlowInEasing))
         onEnd()
     }
 
     Icon(
-        painter = painterResource(Res.drawable.ic_heart),
+        painter = painterResource(if (note.isDouble) Res.drawable.ic_note_double else Res.drawable.ic_note_single),
         contentDescription = null,
-        tint = LocalVinylColors.current.heart,
+        tint = LocalVinylColors.current.note,
         modifier = Modifier
             .size(28.dp)
             .graphicsLayer {
-                val position = path.at(fraction.value, start, area())
+                val position = note.at(fraction.value, start, area())
                 translationX = position.x - size.width / 2
                 translationY = position.y - size.height / 2
                 alpha = 1f - fraction.value
             }
-            .testTag(TestTags.Heart)
+            .testTag(TestTags.note(note.isDouble))
     )
 }

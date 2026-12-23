@@ -32,6 +32,8 @@ import com.a1573595.musicplayer.resources.loading_songs
 import com.a1573595.musicplayer.ui.theme.LocalVinylColors
 import org.jetbrains.compose.resources.stringResource
 
+private const val DiscTurnMillis = 4000
+
 /** [angle] is in degrees and is read while drawing, so a spinning disc does not recompose. */
 @Composable
 internal fun VinylDisc(angle: () -> Float, modifier: Modifier = Modifier) {
@@ -89,7 +91,7 @@ internal fun rememberDiscAngle(isTurning: Boolean): () -> Float {
         val startMillis = withInfiniteAnimationFrameMillis { it }
         while (true) {
             withInfiniteAnimationFrameMillis {
-                angle.floatValue = (start + (it - startMillis) % 1000 * 0.36f) % 360f
+                angle.floatValue = (start + (it - startMillis) % DiscTurnMillis * 360f / DiscTurnMillis) % 360f
             }
         }
     }
@@ -101,7 +103,7 @@ internal fun LoadingDisc(modifier: Modifier = Modifier) {
     val angle = rememberInfiniteTransition().animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 750, easing = LinearEasing))
+        animationSpec = infiniteRepeatable(tween(DiscTurnMillis, easing = LinearEasing))
     )
     val description = stringResource(Res.string.loading_songs)
 

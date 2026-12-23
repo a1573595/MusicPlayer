@@ -15,9 +15,11 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.TestPlayer
@@ -187,7 +189,7 @@ class PlaySongScreenTest {
             .assertDescription(Res.string.repeat, state = Res.string.repeat_off)
     }
 
-    /** For a stopped clock, which the hearts need: while a song plays they never let it come to rest. */
+    /** For a stopped clock, which the notes need: while a song plays they never let it come to rest. */
     private fun ComposeUiTest.press(tag: String) {
         onNodeWithTag(tag).performClick()
         mainClock.advanceTimeBy(100)
@@ -263,19 +265,36 @@ class PlaySongScreenTest {
     }
 
     @Test
-    fun hearts_flyOnlyWhilePlaying() = appTest(TestPlayer(testSongs(1))) { test ->
+    fun notes_flyOnlyWhilePlaying() = appTest(TestPlayer(testSongs(1))) { test ->
         openPlayer()
         mainClock.autoAdvance = false
         mainClock.advanceTimeBy(1_000)
-        assertCount(0, TestTags.Heart)
+        assertEquals(0, noteCount())
 
         runOnUiThread { test.player.play() }
         mainClock.advanceTimeBy(1_000)
-        assertCount(4, TestTags.Heart)
+        assertEquals(2, noteCount())
+        mainClock.advanceTimeBy(3_500)
+        assertEquals(6, noteCount())
 
         runOnUiThread { test.player.pause() }
-        mainClock.advanceTimeBy(2_200)
-        assertCount(0, TestTags.Heart)
+        mainClock.advanceTimeBy(4_200)
+        assertEquals(0, noteCount())
+    }
+
+    private fun ComposeUiTest.noteCount() =
+        listOf(false, true).sumOf { onAllNodesWithTag(TestTags.note(it)).fetchSemanticsNodes().size }
+
+    @Test
+    fun eachNote_isSingleOrDouble_asChosenWhenItAppears()= runComposeUiTest {
+        mainClock.autoAdvance = false
+        setContent {
+            FloatingNotes(isActive = true, origin = { Offset.Zero }, isNextDouble = listOf(false, true).iterator()::next)
+        }
+        mainClock.advanceTimeBy(1_000)
+
+        assertCount(1, TestTags.note(isDouble = false))
+        assertCount(1, TestTags.note(isDouble = true))
     }
 
     private fun SemanticsNodeInteraction.assertDescription(

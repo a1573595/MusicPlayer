@@ -38,7 +38,7 @@ class ThemeContrastTest {
             scheme.onBackground.copy(alpha = InactiveControlAlpha).compositeOver(background),
             background
         )
-        assertAtLeast(3f, "heart on background", vinyl.heart, background)
+        assertAtLeast(3f, "note on background", vinyl.note, background)
         assertAtLeast(3f, "outline on background", scheme.outline, background)
         assertAtLeast(
             3f,

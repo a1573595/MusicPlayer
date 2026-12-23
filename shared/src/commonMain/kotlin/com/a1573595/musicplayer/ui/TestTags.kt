@@ -22,7 +22,6 @@ internal object TestTags {
 
     const val BackButton = "play_song_back_button"
     const val PlayerDisc = "play_song_disc"
-    const val Heart = "play_song_heart"
     const val TrackTitle = "play_song_track_title_text"
     const val TrackProgress = "play_song_track_progress_text"
     const val TrackDuration = "play_song_track_duration_text"
@@ -33,6 +32,8 @@ internal object TestTags {
     const val Message = "app_message"
 
     fun songItem(name: String) = "song_item.$name"
+
+    fun note(isDouble: Boolean) = "play_song_note." + if (isDouble) "double" else "single"
 
     fun miniPlayerPlayPause(isPlaying: Boolean) = "bottom_mini_player_play_pause." + playState(isPlaying)
 

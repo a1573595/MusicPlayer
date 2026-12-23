@@ -22,7 +22,7 @@ internal data class VinylColors(
     val rim: Color,
     val groove: Color,
     val shine: Color,
-    val heart: Color
+    val note: Color
 )
 
 private val Amber = Color(0xFFEF9F27)
@@ -63,7 +63,7 @@ internal val DarkVinylColors = VinylColors(
     rim = Color(0xFF8C7B6A),
     groove = Color(0xFF3A312A),
     shine = Color(0xFF8C7B6A),
-    heart = Color(0xFFF0997B)
+    note = Color(0xFFF0997B)
 )
 
 internal val LightVinylColors = VinylColors(
@@ -71,7 +71,7 @@ internal val LightVinylColors = VinylColors(
     rim = Color(0xFF1B1714),
     groove = Color(0xFF4A3E33),
     shine = Color(0xFF8C7B6A),
-    heart = Color(0xFFB4472A)
+    note = Color(0xFFB4472A)
 )
 
 internal val LocalVinylColors = staticCompositionLocalOf { DarkVinylColors }
