@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,9 +114,11 @@ fun MusicPlayerApp(
         BoxWithConstraints(Modifier.fillMaxSize().grooveBackground().then(remember { stateReadingModifier() })) {
             val insets = WindowInsets.screenInsets
             val verticalInsets = insets.only(WindowInsetsSides.Vertical).asPaddingValues()
+            // Not maxHeight: after a change of the split, the first Android 15 lets the keyboard shrink the content.
+            val window = LocalWindowInfo.current.containerDpSize
             val layout = WindowLayout(
-                size = DpSize(maxWidth, maxHeight),
-                playerHeight = maxHeight - verticalInsets.calculateTopPadding() - verticalInsets.calculateBottomPadding(),
+                size = DpSize(maxWidth, window.height),
+                playerHeight = window.height - verticalInsets.calculateTopPadding() - verticalInsets.calculateBottomPadding(),
                 fold = fold
             )
             val isPlayerAlone = showPlayer && !layout.isSideBySide
@@ -123,7 +126,7 @@ fun MusicPlayerApp(
 
             // Closes the keyboard. Opening it does not come here, because it leaves the window's size as it is.
             val focusManager = LocalFocusManager.current
-            LaunchedEffect(maxWidth, maxHeight, fold) { focusManager.clearFocus() }
+            LaunchedEffect(window, fold) { focusManager.clearFocus() }
 
             val songList = @Composable { listInsets: WindowInsets, bottomBar: @Composable () -> Unit ->
                 SongListScreen(

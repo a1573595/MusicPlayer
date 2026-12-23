@@ -9,10 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -42,10 +45,14 @@ internal val PhoneLandscape = DpSize(874.dp, 402.dp)
 /** The area that [appTest] gives to the app. */
 internal const val WindowTag = "test_window"
 
-/** A window that can change while the test runs, up to the size of [room]. */
+/**
+ * A window that can change while the test runs, up to the size of [room]. [keyboard] is the height that a keyboard
+ * takes from the content, which leaves the window's size as it is.
+ */
 internal class TestWindow(size: DpSize, fold: Fold? = null, val room: DpSize = size) {
     var size by mutableStateOf(size)
     var fold by mutableStateOf(fold)
+    var keyboard by mutableStateOf(0.dp)
 }
 
 /**
@@ -104,9 +111,23 @@ internal fun Window(
     val fit = minOf(1f, maxWidth / window.room.width, maxHeight / window.room.height)
     // Quarter steps, so that a size does not lose a fraction of a dp when it is rounded to pixels.
     val density = floor(LocalDensity.current.density * fit * 4) / 4
+    val deviceWindow = LocalWindowInfo.current
+    val windowInfo = remember(deviceWindow, window) {
+        object : WindowInfo by deviceWindow {
+            override val containerDpSize get() = window.size
+        }
+    }
 
-    CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-        Box(Modifier.size(window.size).consumeWindowInsets(WindowInsets.screenInsets).testTag(WindowTag)) { content() }
+    CompositionLocalProvider(
+        LocalDensity provides Density(density, fontScale),
+        LocalWindowInfo provides windowInfo
+    ) {
+        Box(
+            Modifier
+                .size(window.size.width, window.size.height - window.keyboard)
+                .consumeWindowInsets(WindowInsets.screenInsets)
+                .testTag(WindowTag)
+        ) { content() }
     }
 }
 

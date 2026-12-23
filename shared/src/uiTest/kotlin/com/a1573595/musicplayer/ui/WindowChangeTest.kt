@@ -111,6 +111,21 @@ class WindowChangeTest {
     }
 
     @Test
+    fun search_keepsTheFocus_whenTheKeyboardShrinksTheContent() = changeTest(TestPlayer(testSongs(30))) {
+        for (size in listOf(Narrow, Wide)) {
+            resize(size)
+            node(TestTags.SearchInput).performTextReplacement("song")
+            mainClock.advanceTimeBy(1_000)
+
+            for (height in listOf(450.dp, 350.dp, 0.dp)) {
+                runOnUiThread { window.keyboard = height }
+                mainClock.advanceTimeBy(1_000)
+                node(TestTags.SearchInput).assertIsFocused().assertTextContains("song")
+            }
+        }
+    }
+
+    @Test
     fun searchBar_stillHidesOnScroll()=changeTest(TestPlayer(testSongs(60))) {
         for (size in listOf(Wide, Narrow, Wide)) {
             resize(size)
