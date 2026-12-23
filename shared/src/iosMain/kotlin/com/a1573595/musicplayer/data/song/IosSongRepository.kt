@@ -17,11 +17,12 @@ internal class IosSongRepository(
     private val musicLibrary: MusicLibrary,
     private val unknown: suspend () -> String
 ) : SongRepository {
-    /** Asks the user for the music library, unless they have answered before. */
-    suspend fun requestLibraryAccess() {
-        if (musicLibrary.authorizationStatus() == MPMediaLibraryAuthorizationStatusNotDetermined) {
-            musicLibrary.requestAuthorization()
-        }
+    /** Asks the user for the music library and returns true, unless they have answered before. */
+    suspend fun requestLibraryAccess(): Boolean {
+        if (musicLibrary.authorizationStatus() != MPMediaLibraryAuthorizationStatusNotDetermined) return false
+
+        musicLibrary.requestAuthorization()
+        return true
     }
 
     override suspend fun loadSongs(): List<Song> {

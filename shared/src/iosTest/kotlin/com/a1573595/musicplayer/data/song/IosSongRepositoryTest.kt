@@ -162,9 +162,10 @@ class IosSongRepositoryTest {
 }
 
 /** @param answer what the user answers when the app asks. */
-private class TestLibrary(
+internal class TestLibrary(
     private var status: MPMediaLibraryAuthorizationStatus = MPMediaLibraryAuthorizationStatusAuthorized,
-    private val answer: MPMediaLibraryAuthorizationStatus = status
+    private val answer: MPMediaLibraryAuthorizationStatus = status,
+    private val awaitAnswer: suspend () -> Unit = {}
 ) : MusicLibrary {
     var items = emptyList<LibraryItem>()
     var requests = 0
@@ -174,6 +175,7 @@ private class TestLibrary(
 
     override suspend fun requestAuthorization() {
         requests++
+        awaitAnswer()
         status = answer
     }
 

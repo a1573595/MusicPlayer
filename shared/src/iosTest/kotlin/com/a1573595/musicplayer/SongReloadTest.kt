@@ -57,8 +57,19 @@ class SongReloadTest {
         assertEquals(2, test.loads)
     }
 
-    private fun observedPlayer(test: TestPlayer) = test.also {
-        reloadSongsOnReturn(it.player, CoroutineScope(Dispatchers.Unconfined), center)
+    @Test
+    fun songsReadInTheBackground_areReadAgainWhenTheAppFirstOpens() {
+        val test = observedPlayer(TestPlayer(testSongs(2)), isInBackground = true)
+
+        post(UIApplicationWillEnterForegroundNotification)
+        assertEquals(2, test.loads)
+
+        post(UIApplicationWillEnterForegroundNotification)
+        assertEquals(2, test.loads)
+    }
+
+    private fun observedPlayer(test: TestPlayer, isInBackground: Boolean = false) = test.also {
+        reloadSongsOnReturn(it.player, CoroutineScope(Dispatchers.Unconfined), center) { isInBackground }
     }
 
     private fun leaveAndReturn() {

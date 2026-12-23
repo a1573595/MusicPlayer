@@ -1,6 +1,5 @@
 package com.a1573595.musicplayer
 
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,6 +7,8 @@ import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.a1573595.musicplayer.ui.Fold
 import com.a1573595.musicplayer.ui.MusicPlayerApp
@@ -29,7 +30,8 @@ fun removeFold() {
 fun MainViewController(onStatusBarHidden: (Boolean) -> Unit): UIViewController = ComposeUIViewController {
     val message by appMessage.collectAsStateWithLifecycle()
     val screen = LocalUIViewController.current
-    LaunchedEffect(Unit) { loadSongsForTheFirstTime() }
+    // The widget can launch the app in the background, which builds this screen but never starts it.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { loadSongsForTheFirstTime() }
 
     MusicPlayerApp(
         player = player,

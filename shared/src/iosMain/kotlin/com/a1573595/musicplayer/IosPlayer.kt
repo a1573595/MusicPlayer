@@ -66,14 +66,8 @@ val player: PlaybackCoordinator by lazy {
     }
 }
 
-/** Asks for the music library first, so that the list stays blank behind the question. */
 internal fun loadSongsForTheFirstTime() {
-    if (player.state.value.songs != null) return
-
-    scope.launch {
-        songRepository.requestLibraryAccess()
-        player.reloadSongs()
-    }
+    scope.launch { loadSongsForTheFirstTime(player, songRepository) }
 }
 
 private fun addRemoteCommands(player: PlaybackCoordinator) {
