@@ -1,7 +1,11 @@
 package com.a1573595.musicplayer
 
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.READ_MEDIA_AUDIO
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -11,10 +15,13 @@ import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.data.song.MediaStoreSongRepository
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
+import com.a1573595.musicplayer.widget.PlayerWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -33,7 +40,7 @@ class PlayerApplication : Application() {
             scope = scope,
             onPlaybackStart = ::startPlayerService,
             onPlaybackUnavailable = ::notifyNoSongFound
-        ).also(::observeNewSongs)
+        ).also(::observeNewSongs).also(::updateWidgets)
     }
 
     override fun onCreate() {
@@ -41,6 +48,26 @@ class PlayerApplication : Application() {
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
+        }
+    }
+
+    fun canReadSongs(): Boolean {
+        val permission =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) READ_MEDIA_AUDIO else READ_EXTERNAL_STORAGE
+
+        return ContextCompat.checkSelfPermission(this, permission) == PERMISSION_GRANTED
+    }
+
+    fun showToast(message: Int) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateWidgets(player: PlaybackCoordinator) {
+        scope.launch {
+            player.state
+                .filter { it.songs != null }
+                .distinctUntilChangedBy { it.currentSong to it.isPlaying }
+                .collect { PlayerWidget.updateAll(this@PlayerApplication, it) }
         }
     }
 
@@ -75,9 +102,5 @@ class PlayerApplication : Application() {
     private fun notifyNoSongFound() {
         serviceWanted.value = false
         showToast(R.string.no_song_found)
-    }
-
-    private fun showToast(message: Int) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }

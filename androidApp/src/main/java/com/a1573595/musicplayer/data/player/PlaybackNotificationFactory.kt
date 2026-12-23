@@ -64,7 +64,7 @@ class PlaybackNotificationFactory(
             .setContentText(song?.author?.toSystemText())
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
-            .setContentIntent(contentIntent())
+            .setContentIntent(openAppIntent(context))
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(smallRemoteView)
             .setCustomBigContentView(largeRemoteView)
@@ -79,18 +79,19 @@ class PlaybackNotificationFactory(
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
+}
 
-    private fun contentIntent(): PendingIntent {
-        val intent = Intent(context, SongListActivity::class.java)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        intent.action = Intent.ACTION_MAIN
-        intent.addCategory(Intent.CATEGORY_LAUNCHER)
+/** Opens the app the way its launcher icon does. */
+fun openAppIntent(context: Context): PendingIntent {
+    val intent = Intent(context, SongListActivity::class.java)
+    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    intent.action = Intent.ACTION_MAIN
+    intent.addCategory(Intent.CATEGORY_LAUNCHER)
 
-        return PendingIntent.getActivity(
-            context,
-            System.currentTimeMillis().toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
+    return PendingIntent.getActivity(
+        context,
+        System.currentTimeMillis().toInt(),
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 }

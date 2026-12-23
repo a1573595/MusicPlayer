@@ -3,17 +3,23 @@ package com.a1573595.musicplayer.data.player
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
+import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.domain.player.WidgetCommand
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
-import com.a1573595.musicplayer.shell
+import com.a1573595.musicplayer.replaceSongsForE2E
+import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
@@ -96,7 +102,102 @@ class PlayerServiceTest {
 
         waitUntilPlaying(second)
         assertTrue(serviceRecord().contains("isForeground=true"))
-        assertEquals("1", serviceRecord().substringAfter("lastStartId=").takeWhile(Char::isDigit))
+        assertEquals("1", lastStartId())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetPlay_whenNoSongsAreRead_playsTheShownSong() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+
+        onMain { startFromWidget(WidgetCommand.Play, shown) }
+
+        waitUntilPlaying(shown)
+        assertTrue(serviceRecord().contains("isForeground=true"))
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetPause_whenNothingPlays_stopsTheServiceAgain() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+
+        onMain { startFromWidget(WidgetCommand.Pause, shown) }
+
+        waitUntil("the shown song to be the current one") { state.currentSong?.id == shown.id }
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+        assertFalse(state.isPlaying)
+        assertFalse(app.serviceWanted.value)
+        assertEquals(null, notificationTitle())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetNext_rightAfterPause_keepsServiceInForeground() {
+        val (_, shown, next) = openThreeSongsAndForgetThem()
+
+        onMain {
+            startFromWidget(WidgetCommand.Pause, shown)
+            startFromWidget(WidgetCommand.Next, shown)
+        }
+
+        waitUntilPlaying(next)
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertTrue(state.isPlaying)
+        assertTrue(serviceRecord().contains("isForeground=true"))
+        assertEquals(next.name, notificationTitle())
+        assertEquals("only the widget may start the service", "2", lastStartId())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetPause_twice_stopsTheServiceAgain() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+
+        onMain { repeat(2) { startFromWidget(WidgetCommand.Pause, shown) } }
+
+        waitUntil("the shown song to be the current one") { state.currentSong?.id == shown.id }
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+        assertFalse(app.serviceWanted.value)
+    }
+
+    @Test(timeout = 2 * TOAST_QUEUE_MILLIS)
+    fun widgetPlay_whenEveryFileIsDeleted_showsOneMessage() {
+        val songs = openThreeSongsAndForgetThem()
+        audioFiles.forEach { it.delete() }
+        audioFiles.clear()
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(songs)
+        val message = app.getString(R.string.no_song_found)
+        var messages = 0
+        instrumentation.uiAutomation.setOnAccessibilityEventListener {
+            if (it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && message in it.text.map(Any::toString)) {
+                messages++
+            }
+        }
+
+        try {
+            onMain { startFromWidget(WidgetCommand.Play, songs[1]) }
+
+            waitUntil("the message", TOAST_QUEUE_MILLIS) { messages > 0 }
+            waitUntil("the service to stop") { serviceRecord().isEmpty() }
+            SystemClock.sleep(TOAST_MILLIS)
+            assertEquals(1, messages)
+            assertEquals(emptyList<Song>(), state.songs)
+        } finally {
+            instrumentation.uiAutomation.setOnAccessibilityEventListener(null)
+        }
+    }
+
+    private fun openThreeSongsAndForgetThem(): List<Song> {
+        val songs = listOf("First", "Second", "Third").map { insertSong(it, durationSeconds = 60) }
+        openSongList()
+        waitUntil("the songs to be listed") { state.songs.orEmpty().map { it.id }.containsAll(songs.map { it.id }) }
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(null)
+        return songs
+    }
+
+    private fun startFromWidget(command: WidgetCommand, shown: Song) {
+        val intent = Intent(app, PlayerService::class.java)
+            .setAction(command.name)
+            .putExtra(PlayerService.EXTRA_SHOWN_SONG_ID, shown.id)
+        ContextCompat.startForegroundService(app, intent)
     }
 
     private fun insertSong(
@@ -148,13 +249,13 @@ class PlayerServiceTest {
             ?.notification?.extras?.getString(NotificationCompat.EXTRA_TITLE)
     }
 
-    private fun serviceRecord(): String =
-        instrumentation
-            .shell("dumpsys activity services ${app.packageName}/${PlayerService::class.java.name}")
-            .takeIf { it.contains("ServiceRecord{") }
-            .orEmpty()
+    private fun lastStartId() = serviceRecord().substringAfter("lastStartId=").takeWhile(Char::isDigit)
 
     private companion object {
         const val SETTLE_MILLIS = 1_000L
+        const val TOAST_MILLIS = 4_000L
+
+        /** Android shows one message at a time, and every inserted song brings one of its own. */
+        const val TOAST_QUEUE_MILLIS = 60_000L
     }
 }

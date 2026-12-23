@@ -9,6 +9,7 @@
     <string name="close_player">Close player</string>
     <string name="notification_channel_name">Music</string>
     <string name="notification_channel_description">Music player</string>
+    <string name="widget_open_app">Open the app to load songs</string>
 
     <string name="agree">Agree</string>
     <string name="disagree">Disagree</string>

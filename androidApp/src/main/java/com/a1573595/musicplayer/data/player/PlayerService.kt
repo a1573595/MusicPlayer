@@ -12,6 +12,11 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.a1573595.musicplayer.PlayerApplication
+import com.a1573595.musicplayer.R
+import com.a1573595.musicplayer.domain.player.PlaybackState
+import com.a1573595.musicplayer.domain.player.WidgetCommand
+import com.a1573595.musicplayer.domain.player.runWidgetCommand
+import com.a1573595.musicplayer.widget.PlayerWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +38,8 @@ class PlayerService : Service() {
         const val NOTIFICATION_PLAY = "notification.PLAY"
         const val NOTIFICATION_NEXT = "notification.NEXT"
         const val NOTIFICATION_CANCEL = "notification.CANCEL"
+
+        const val EXTRA_SHOWN_SONG_ID = "widget.SHOWN_SONG_ID"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -55,6 +62,8 @@ class PlayerService : Service() {
 
     private lateinit var notificationFactory: PlaybackNotificationFactory
     private var watchJob: Job? = null
+    private var runningWidgetCommands = 0
+    private var wasWantedBeforeWidget = false
 
     override fun onCreate() {
         super.onCreate()
@@ -82,6 +91,10 @@ class PlayerService : Service() {
             getMediaPlaybackForegroundServiceType()
         )
 
+        WidgetCommand.entries.find { it.name == intent?.action }?.let {
+            runFromWidget(it, intent?.getStringExtra(EXTRA_SHOWN_SONG_ID))
+        }
+
         watchJob?.cancel()
         watchJob = serviceScope.launch {
             val notificationJob = launch { updateNotification() }
@@ -99,6 +112,27 @@ class PlayerService : Service() {
         serviceScope.cancel()
 
         super.onDestroy()
+    }
+
+    private fun runFromWidget(command: WidgetCommand, shownSongId: String?) {
+        if (runningWidgetCommands++ == 0) wasWantedBeforeWidget = app.serviceWanted.value
+        // Playing would otherwise start this service again from the background, which throws on Android 12 and later.
+        app.serviceWanted.value = true
+
+        serviceScope.launch {
+            try {
+                if (!app.canReadSongs()) {
+                    PlayerWidget.updateAll(app, PlaybackState())
+                } else if (!player.runWidgetCommand(command, shownSongId)) {
+                    app.showToast(R.string.no_song_found)
+                }
+            } finally {
+                runningWidgetCommands--
+                if (runningWidgetCommands == 0 && !wasWantedBeforeWidget && !player.state.value.isPlaying) {
+                    app.serviceWanted.value = false
+                }
+            }
+        }
     }
 
     private suspend fun updateNotification() {

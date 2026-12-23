@@ -2,6 +2,10 @@ package com.a1573595.musicplayer
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import com.a1573595.musicplayer.data.player.PlayerService
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
+import com.a1573595.musicplayer.domain.player.PlaybackQueue
+import com.a1573595.musicplayer.domain.song.Song
 
 fun Context.stopPlayerServiceForE2E() {
     val app = applicationContext as PlayerApplication
@@ -14,4 +18,25 @@ fun Context.stopPlayerServiceForE2E() {
         app.player.reloadSongs()
     }
     waitUntil("the player to reload its songs") { !app.player.state.value.isLoading }
+}
+
+/** Null puts the player back to where a new process begins, before it reads the songs. */
+fun PlayerApplication.replaceSongsForE2E(songs: List<Song>?) {
+    fun field(name: String) = PlaybackCoordinator::class.java.getDeclaredField(name).apply { isAccessible = true }
+
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        (field("queue").get(player) as PlaybackQueue).replaceSongs(songs.orEmpty())
+        field("isLoaded").setBoolean(player, songs != null)
+        repeat(2) { player.toggleRepeat() }
+    }
+}
+
+/** Empty while the service is not running. */
+fun serviceRecord(): String {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    return instrumentation
+        .shell("dumpsys activity services ${instrumentation.targetContext.packageName}/${PlayerService::class.java.name}")
+        .takeIf { it.contains("ServiceRecord{") }
+        .orEmpty()
 }
