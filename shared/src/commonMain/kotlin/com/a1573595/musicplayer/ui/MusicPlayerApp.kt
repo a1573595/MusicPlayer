@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -111,6 +112,10 @@ fun MusicPlayerApp(
             )
             val isPlayerAlone = showPlayer && !layout.isSideBySide
             LaunchedEffect(isPlayerAlone) { onStatusBarHidden(isPlayerAlone) }
+
+            // Closes the keyboard. Opening it does not come here, because it leaves the window's size as it is.
+            val focusManager = LocalFocusManager.current
+            LaunchedEffect(maxWidth, maxHeight, fold) { focusManager.clearFocus() }
 
             val songList = @Composable { listInsets: WindowInsets, bottomBar: @Composable () -> Unit ->
                 SongListScreen(

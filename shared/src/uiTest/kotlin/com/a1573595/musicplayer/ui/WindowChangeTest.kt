@@ -8,6 +8,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
@@ -81,7 +84,29 @@ class WindowChangeTest {
     }
 
     @Test
-    fun searchBar_stillHidesOnScroll() =changeTest(TestPlayer(testSongs(60))) {
+    fun search_losesTheFocusOnEveryChange_andKeepsItsText() = changeTest(TestPlayer(testSongs(30))) {
+        val fold = Fold(DpRect(0.dp, 450.dp, 700.dp, 450.dp), isVertical = false)
+        val changes = listOf(
+            "wide" to { window.size = Wide },
+            "half open" to { window.fold = fold },
+            "flat" to { window.fold = null },
+            "lower" to { window.size = DpSize(Wide.width, 600.dp) },
+            "narrow" to { window.size = Narrow },
+            "narrow and lower" to { window.size = DpSize(Narrow.width, 700.dp) }
+        )
+        for ((name, change) in changes) {
+            node(TestTags.SearchInput).performTextReplacement(name)
+            mainClock.advanceTimeBy(1_000)
+            node(TestTags.SearchInput).assertIsFocused()
+
+            runOnUiThread(change)
+            mainClock.advanceTimeBy(1_000)
+            node(TestTags.SearchInput).assertIsNotFocused().assertTextContains(name)
+        }
+    }
+
+    @Test
+    fun searchBar_stillHidesOnScroll()=changeTest(TestPlayer(testSongs(60))) {
         for (size in listOf(Wide, Narrow, Wide)) {
             resize(size)
             val search = bounds(TestTags.SearchInput)

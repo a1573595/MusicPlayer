@@ -24,6 +24,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.TestAudioFile
@@ -329,6 +331,30 @@ class SongListActivityTest {
         node(SearchInput).assertIsNotFocused()
     }
 
+    /** Android 7 recreates the activity for this. Newer versions often keep it, such as in split screen. */
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_closes_whenTheWindowIsResized() {
+        val song = insertSong("Song")
+        open()
+        node(SearchInput).performTextInput(song)
+        waitForKeyboard()
+        advance(1_000)
+        assertTrue(isKeyboardOpen())
+
+        val window = activity.window.decorView
+        val (width, height) = window.width to window.height
+        try {
+            instrumentation.shell("wm size ${width}x${height * 9 / 10}")
+            waitForWindow { it < height }
+            waitForNode(MiniPlayer)
+            assertKeyboardStaysClosed()
+            node(SearchInput).assertIsNotFocused().assertTextContains(song)
+        } finally {
+            instrumentation.shell("wm size reset")
+            waitForWindow { it == height }
+        }
+    }
+
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun hardwareKeys_openTheKeyboardOnlyInTheSearch() {
         val song = insertSong("Song")
@@ -507,6 +533,16 @@ class SongListActivityTest {
         activity = instrumentation.waitForActivity(SongListActivity::class.java) {
             onMain { previous.recreate() }
         }
+    }
+
+    private fun waitForWindow(hasHeight: (Int) -> Boolean) = waitUntil("the window to change") {
+        onMain {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<SongListActivity>()
+                .firstOrNull()
+                ?.let { activity = it }
+        }
+        hasHeight(activity.window.decorView.height)
     }
 
     private fun tapSong(name: String) {
