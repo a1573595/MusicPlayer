@@ -101,6 +101,14 @@ private struct Title: View {
             .font(.system(size: size, weight: .semibold))
             .lineLimit(2)
             .accessibilityIdentifier("widget_title")
+            .overlay {
+                if state?.title != nil {
+                    // The buttons of a widget also take taps about 15 points outside their frames, but not from a button.
+                    Button(intent: OpenAppIntent()) { Color.clear.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 
     private var text: Text {

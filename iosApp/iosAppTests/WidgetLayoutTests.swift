@@ -58,6 +58,7 @@ final class WidgetLayoutTests: XCTestCase {
         let state = WidgetState(title: longTitle, songId: "1", isPlaying: true)
         let frames = try show(state, isWide: isWide, size, textSize)
         let bounds = CGRect(origin: .zero, size: size)
+        XCTAssertEqual(Set(frames.keys), Set(buttons + ["widget_title"]), message)
 
         let title = try XCTUnwrap(frames["widget_title"], message)
         XCTAssertTrue(bounds.contains(title), "\(message) title \(title)")
@@ -107,8 +108,9 @@ final class WidgetLayoutTests: XCTestCase {
 
     private func collect(_ element: NSObject, into frames: inout [String: CGRect]) {
         // The elements SwiftUI makes have an identifier, but do not conform to UIAccessibilityIdentification.
-        if element.isAccessibilityElement, let identifier = element.value(forKey: "accessibilityIdentifier") as? String {
-            frames[identifier] = element.accessibilityFrame
+        if element.isAccessibilityElement {
+            let identifier = element.value(forKey: "accessibilityIdentifier") as? String
+            frames[identifier ?? ""] = element.accessibilityFrame
         }
         (element.accessibilityElements as? [NSObject])?.forEach { collect($0, into: &frames) }
         (element as? UIView)?.subviews.forEach { collect($0, into: &frames) }

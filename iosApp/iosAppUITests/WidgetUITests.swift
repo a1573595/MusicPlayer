@@ -1,6 +1,7 @@
 import XCTest
 
-/// Needs an app with at least two readable songs in its Documents folder, and a home screen without its widget.
+/// Needs an app with at least two readable songs in its Documents folder, one of them with a title that takes two lines
+/// in the widget, and a home screen without its widget.
 final class WidgetUITests: XCTestCase {
     private let home = HomeScreen()
     private let app = XCUIApplication()
@@ -21,6 +22,14 @@ final class WidgetUITests: XCTestCase {
 
     func testMediumWidget_controlsTheAppThatIsNotRunning() {
         assertWidgetControlsTheAppThatIsNotRunning(page: 1)
+    }
+
+    func testSmallWidget_opensTheAppFromEveryPartOfTheTitle() {
+        assertEveryPartOfTheTitleOpensTheApp(page: 0)
+    }
+
+    func testMediumWidget_opensTheAppFromEveryPartOfTheTitle() {
+        assertEveryPartOfTheTitleOpensTheApp(page: 1)
     }
 
     func testPlayingFromTheWidget_leavesThePermissionQuestionToTheFirstOpening() {
@@ -98,6 +107,37 @@ final class WidgetUITests: XCTestCase {
 
         home.title.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    }
+
+    private func assertEveryPartOfTheTitleOpensTheApp(page: Int) {
+        home.addWidget(page: page)
+        openAppAndClose()
+        home.show()
+        assertPlayButton(is: play)
+
+        home.title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app that is not running")
+        home.show()
+        for _ in 1...10 where home.title.frame.height < 30 {
+            let song = home.title.label
+            home.button("widget_next").tap()
+            waitFor(home.title, NSPredicate(format: "label != %@", song))
+        }
+        XCTAssertGreaterThan(home.title.frame.height, 30, "no song has a title of two lines")
+        assertPlayButton(is: pause)
+        home.playButton.tap()
+        assertPlayButton(is: play)
+        let song = home.title.label
+
+        for (x, y) in [(0.1, 0.95), (0.5, 0.95), (0.9, 0.95), (0.5, 0.05)] {
+            home.title.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "\(x), \(y)")
+            home.show()
+            assertPlayButton(is: play)
+            XCTAssertEqual(home.title.label, song, "\(x), \(y)")
+        }
     }
 
     /// Reads the songs, which the widget needs to show one, and leaves the app not running.
