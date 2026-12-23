@@ -189,6 +189,22 @@ class PlayerWidgetTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Test
+    fun openAppText_isWhole_inANarrowWidget() {
+        for (language in listOf("en-US", "zh-TW")) {
+            for ((size, fontScale) in listOf(Size(180, 51) to 1f, Size(212, 92) to 1f, Size(212, 92) to 2f)) {
+                val title = render(size, PlaybackState(), fontScale, language).title
+                val name = "$language, $size at $fontScale"
+
+                assertEquals(name, 0, title.layout.getEllipsisCount(title.layout.lineCount - 1))
+                assertTrue("$name: a line is hidden", title.showsItsLastLine())
+            }
+            val large = render(Size(180, 51), PlaybackState(), fontScale = 2f, language = language).title
+            assertTrue("$language: half a line is shown", large.showsItsLastLine())
+        }
+    }
+
     /** Android refuses a widget of about 1 MB by crashing the app. */
     @Test
     fun veryLongTitle_isCut() {

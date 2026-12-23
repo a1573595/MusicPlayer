@@ -96,6 +96,10 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
     fun bySize(): Map<SizeF, RemoteViews> = buildMap {
         put(SizeF(180f, RowMinHeight), row(isNarrow = true))
         put(SizeF(270f, RowMinHeight), row())
+        // The English text for no songs needs two lines here, and a large font more height for them.
+        if (song == null) {
+            put(SizeF(180f, maxOf(RowMinHeight, TwoLines * inDp(16f))), row(isNarrow = true, titleLines = 2))
+        }
 
         // The narrow row has no room for the title, so the narrow stack takes over as soon as one line fits.
         put(SizeF(180f, minOf(StackMinHeight, StackChrome + OneLine * inDp(16f))), stack(titleLines = 1))
@@ -117,7 +121,7 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
     fun byOrientation() = layout(R.layout.widget_by_orientation, if (song == null) 2 else 1)
 
     @RequiresApi(Build.VERSION_CODES.S)
-    private fun row(isNarrow: Boolean = false) = layout(R.layout.widget_row, titleLines = 1).apply {
+    private fun row(isNarrow: Boolean = false, titleLines: Int = 1) = layout(R.layout.widget_row, titleLines).apply {
         val padding = (4 * context.resources.displayMetrics.density).toInt()
         setViewPadding(R.id.widget_play, padding, padding, padding, padding)
         // Both widths set these, because Android keeps the views when a widget goes from one to the other.
