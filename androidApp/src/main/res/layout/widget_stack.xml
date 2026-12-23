@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -44,48 +43,7 @@
             android:textSize="16sp" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/widget_buttons"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:orientation="horizontal"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <ImageButton
-            android:id="@+id/widget_previous"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@null"
-            android:contentDescription="@string/previous"
-            android:rotation="180"
-            android:scaleType="center"
-            android:src="@drawable/ic_next"
-            android:tint="@color/colorText"
-            tools:ignore="UseAppTint" />
-
-        <ImageButton
-            android:id="@+id/widget_play"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@null"
-            android:contentDescription="@string/play"
-            android:padding="1dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/widget_play" />
-
-        <ImageButton
-            android:id="@+id/widget_next"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@null"
-            android:contentDescription="@string/next"
-            android:scaleType="center"
-            android:src="@drawable/ic_next"
-            android:tint="@color/colorText"
-            tools:ignore="UseAppTint" />
-    </LinearLayout>
+    <include
+        layout="@layout/widget_buttons"
+        android:visibility="gone" />
 </LinearLayout>

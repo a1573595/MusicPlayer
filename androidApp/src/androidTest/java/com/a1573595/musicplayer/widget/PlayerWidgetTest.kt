@@ -1,9 +1,20 @@
 package com.a1573595.musicplayer.widget
 
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.os.Build
+import android.os.Parcel
 import android.os.SystemClock
 import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.PlayerApplication
@@ -19,18 +30,33 @@ import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
+import kotlin.math.roundToInt
 
 private const val SettleMillis = 1_000L
+private const val LongTitle = "沿著海岸線一直走到最後一座燈塔熄滅為止（現場錄音版），再慢慢走回最初出發的那個月台"
+
+private val EnglishLanguages = listOf("en-US", "ja-JP")
+private val ChineseLanguages = listOf("zh-TW", "zh-CN", "zh-HK")
+private val Buttons = listOf(R.id.widget_previous, R.id.widget_play, R.id.widget_next)
+
+private data class Size(val width: Int, val height: Int)
 
 @RunWith(AndroidJUnit4::class)
 class PlayerWidgetTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as PlayerApplication
     private val audioFiles = mutableListOf<TestAudioFile>()
+    private val song = Song(id = "1", name = "Song", author = "Artist", duration = 1_000)
+    private val hasLayoutPerSize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     @Before
     fun setUp() {
@@ -45,24 +71,134 @@ class PlayerWidgetTest {
     }
 
     @Test
+    fun states_showTheTitleAndTheButtons() {
+        val views = localized("en-US")
+
+        assertContent("Song", "Pause", PlayerWidget.createViews(views, stateOf(song, isPlaying = true)))
+        assertContent("Song", "Play", PlayerWidget.createViews(views, stateOf(song)))
+        assertContent("No song found", null, PlayerWidget.createViews(views, PlaybackState(songs = emptyList())))
+        assertContent("Open the app to load songs", null, PlayerWidget.createViews(views, PlaybackState()))
+        assertContent(
+            "Open the app to load songs",
+            null,
+            PlayerWidget.createViews(views, PlaybackState(isLoading = true))
+        )
+    }
+
+    @Test
+    fun texts_areInBothLanguages() {
+        for (language in EnglishLanguages) {
+            assertTexts(
+                language,
+                listOf("Previous", "Play", "Next"),
+                pause = "Pause",
+                noSong = "No song found",
+                unread = "Open the app to load songs"
+            )
+        }
+        for (language in ChineseLanguages) {
+            assertTexts(
+                language,
+                listOf("上一首", "播放", "下一首"),
+                pause = "暫停",
+                noSong = "未找到歌曲",
+                unread = "開啟 app 載入歌曲"
+            )
+        }
+    }
+
+    @Test
+    fun everySize_keepsTheButtonsWholeAndTheTitleVisible() {
+        val rows = listOf(Size(276, 51), Size(378, 91)) + if (hasLayoutPerSize) listOf(Size(180, 51)) else emptyList()
+        val stacks = listOf(Size(180, 102), Size(203, 102), Size(276, 102), Size(276, 200))
+        val wides = listOf(Size(300, 140), Size(310, 200), Size(390, 200))
+
+        for (fontScale in listOf(1f, 2f)) {
+            for (size in rows) assertLayout("row", size, fontScale)
+            for (size in stacks) assertLayout("stack", size, fontScale)
+            for (size in wides) assertLayout(if (hasLayoutPerSize) "wide" else "stack", size, fontScale)
+        }
+    }
+
+    @Test
+    fun row_hidesTheDisc_onlyWhenItIsNarrow() {
+        assertTrue(render(Size(276, 51), stateOf(song)).view(R.id.widget_disc).isShownInWidget())
+        if (hasLayoutPerSize) {
+            assertFalse(render(Size(180, 51), stateOf(song)).view(R.id.widget_disc).isShownInWidget())
+        }
+    }
+
+    @Test
+    fun longTitle_endsWithAnEllipsis_onTheLinesThatFit() {
+        val long = stateOf(song.copy(name = LongTitle))
+
+        assertLines(1, render(Size(276, 51), long))
+        assertLines(1, render(Size(276, 102), long))
+        if (hasLayoutPerSize) {
+            assertLines(2, render(Size(276, 200), long))
+            assertLines(2, render(Size(300, 140), long))
+            assertLines(2, render(Size(390, 200), long))
+        }
+    }
+
+    @Test
+    fun openAppText_isWhole_whenTheFontIsLargest() {
+        val sizes = listOf(Size(276, 102), Size(276, 200), Size(300, 140), Size(390, 200))
+
+        for (size in sizes) {
+            val title = render(size, PlaybackState(), fontScale = 2f, language = "zh-TW").title
+
+            assertEquals("$size", 0, title.layout.getEllipsisCount(title.layout.lineCount - 1))
+            assertTrue("$size: a line is hidden", title.showsItsLastLine())
+        }
+    }
+
+    /** Android refuses a widget of about 1 MB by crashing the app. */
+    @Test
+    fun veryLongTitle_isCut() {
+        val views = PlayerWidget.createViews(app, stateOf(song.copy(name = "a".repeat(600_000))))
+
+        val parcel = Parcel.obtain()
+        views.writeToParcel(parcel, 0)
+        val size = parcel.dataSize()
+        parcel.recycle()
+        assertTrue("$size bytes", size < 100_000)
+    }
+
+    @Test
+    fun provider_isPrivate_andHasAPreview() {
+        val component = ComponentName(app, PlayerWidget::class.java)
+        assertFalse(app.packageManager.getReceiverInfo(component, 0).exported)
+
+        val info = AppWidgetManager.getInstance(app).installedProviders.single { it.provider == component }
+        assertEquals("MusicPlayer", info.loadLabel(app.packageManager))
+        assertNotEquals(0, info.previewImage)
+        assertNotEquals(0, info.initialLayout)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            assertNotEquals(0, info.previewLayout)
+            assertEquals(app.getString(R.string.widget_description), info.loadDescription(app).toString())
+        }
+    }
+
+    @Test
     fun buttons_ofEveryLayout_startFromTheSongShownLast() {
         val (first, second, third) = openThreeSongs()
-
         val expected = mapOf(
             R.id.widget_previous to first,
             R.id.widget_play to second,
             R.id.widget_next to third
         )
+        val sizes = listOf(Size(276, 51), Size(276, 102), Size(390, 200))
 
-        for (layout in listOf("stack")) {
+        for (size in sizes) {
             for ((button, song) in expected) {
                 app.replaceSongsForE2E(null)
                 PlayerWidget.createViews(app, stateOf(first))
-                val content = layoutsOf(PlayerWidget.createViews(app, stateOf(second))).getValue(layout)
+                val widget = render(size, stateOf(second))
 
-                onMain { assertTrue(content.findViewById<View>(button).performClick()) }
+                onMain { assertTrue(widget.view(button).performClick()) }
 
-                waitUntil("${app.resources.getResourceEntryName(button)} of $layout to play ${song.name}") {
+                waitUntil("${app.resources.getResourceEntryName(button)} at $size to play ${song.name}") {
                     app.player.state.value.let { it.isPlaying && it.currentSong?.id == song.id }
                 }
                 stopPlaying()
@@ -70,10 +206,136 @@ class PlayerWidgetTest {
         }
     }
 
-    private fun layoutsOf(views: RemoteViews): Map<String, View> =
-        mapOf("stack" to onMain { views.apply(app, FrameLayout(app)) })
+    private fun assertContent(title: String, playDescription: String?, views: RemoteViews) {
+        val widget = render(Size(276, 102), views)
 
-    private fun stateOf(song: Song) = PlaybackState(songs = listOf(song), currentSong = song)
+        assertEquals(title, widget.title.text.toString())
+        for (button in Buttons) assertEquals(title, playDescription != null, widget.view(button).isShownInWidget())
+        if (playDescription != null) {
+            assertEquals(playDescription, widget.view(R.id.widget_play).contentDescription.toString())
+        }
+        assertNull(widget.view(R.id.widget_disc).contentDescription)
+    }
+
+    private fun assertTexts(
+        language: String,
+        buttons: List<String>,
+        pause: String,
+        noSong: String,
+        unread: String
+    ) {
+        val context = localized(language)
+        fun widget(state: PlaybackState) = render(Size(276, 102), PlayerWidget.createViews(context, state))
+
+        val paused = widget(stateOf(song))
+        assertEquals(language, buttons, Buttons.map { paused.view(it).contentDescription.toString() })
+        val playing = widget(stateOf(song, isPlaying = true))
+        assertEquals(language, pause, playing.view(R.id.widget_play).contentDescription.toString())
+        assertEquals(language, noSong, widget(PlaybackState(songs = emptyList())).title.text.toString())
+        assertEquals(language, unread, widget(PlaybackState()).title.text.toString())
+    }
+
+    private fun assertLayout(expected: String, size: Size, fontScale: Float) {
+        val name = "$size at $fontScale"
+        val widget = render(size, stateOf(song.copy(name = LongTitle)), fontScale)
+        val density = app.resources.displayMetrics.density
+        val title = widget.title.boundsIn(widget)
+        val disc = widget.view(R.id.widget_disc).boundsIn(widget)
+        val buttons = Buttons.map { widget.view(it).boundsIn(widget) }
+
+        for (button in buttons) {
+            assertTrue("$name: $button is cut", button.left >= 0 && button.right <= widget.width)
+            assertTrue("$name: $button is cut", button.top >= 0 && button.bottom <= widget.height)
+            assertTrue("$name: $button is narrow", button.width() / density > 47.5)
+            assertTrue("$name: $button is low", button.height() / density > 47.5)
+        }
+        assertTrue("$name: the buttons overlap", buttons.zipWithNext().all { (start, end) -> start.right <= end.left })
+        assertTrue("$name: no room for the title", title.width() > 0)
+        assertTrue("$name: the title is cut", widget.title.showsItsLastLine())
+
+        val actual = when {
+            title.right <= buttons.first().left -> "row"
+            disc.bottom <= buttons.first().top -> "stack"
+            disc.right <= buttons.first().left && title.bottom <= buttons.first().top -> "wide"
+            else -> "overlapping"
+        }
+        assertEquals(name, expected, actual)
+    }
+
+    private fun assertLines(expected: Int, widget: View) {
+        val layout = widget.title.layout
+
+        assertEquals(expected, layout.lineCount)
+        assertTrue("it is not cut", layout.getEllipsisCount(expected - 1) > 0)
+        assertTrue("the last line is hidden", widget.title.showsItsLastLine())
+    }
+
+    private fun TextView.showsItsLastLine(): Boolean {
+        val line = layout.lineCount - 1
+        val ink = Rect()
+        paint.getTextBounds(text.toString(), layout.getLineStart(line), layout.getLineVisibleEnd(line), ink)
+        return layout.getLineBaseline(line) + ink.bottom <= height
+    }
+
+    private val View.title get() = findViewById<TextView>(R.id.widget_title)
+
+    private fun View.view(id: Int): View = findViewById(id)
+
+    private fun View.boundsIn(widget: View) = Rect(0, 0, width, height).also {
+        (widget as ViewGroup).offsetDescendantRectToMyCoords(this, it)
+    }
+
+    private fun View.isShownInWidget(): Boolean {
+        val parent = parent as? View
+        return visibility == View.VISIBLE && (parent == null || parent.isShownInWidget())
+    }
+
+    private fun stateOf(song: Song, isPlaying: Boolean = false) =
+        PlaybackState(songs = listOf(song), currentSong = song, isPlaying = isPlaying)
+
+    private fun render(
+        size: Size,
+        state: PlaybackState,
+        fontScale: Float = 1f,
+        language: String = "en-US"
+    ) = render(size, PlayerWidget.createViews(localized(language, fontScale), state), fontScale)
+
+    /** Draws it the way the launcher does, which has its own language and lets Android choose the layout. */
+    private fun render(size: Size, views: RemoteViews, fontScale: Float = 1f): View = onMain {
+        val launcher = app.createConfigurationContext(
+            Configuration(app.resources.configuration).apply {
+                setLocale(Locale.forLanguageTag("fr-FR"))
+                this.fontScale = fontScale
+                orientation =
+                    if (size.height < 100) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+            }
+        )
+        val widget: ViewGroup = if (hasLayoutPerSize) {
+            AppWidgetHostView(launcher).apply { updateAppWidget(views) }
+        } else {
+            FrameLayout(launcher).apply { addView(views.apply(launcher, this)) }
+        }
+        val density = app.resources.displayMetrics.density
+        val width = (size.width * density).roundToInt()
+        val height = (size.height * density).roundToInt()
+        // The host only knows its size after the first pass, and then puts another layout in.
+        repeat(2) {
+            widget.measure(
+                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
+            )
+            widget.layout(0, 0, width, height)
+        }
+        widget
+    }
+
+    private fun localized(language: String, fontScale: Float = 1f): Context =
+        app.createConfigurationContext(
+            Configuration(app.resources.configuration).apply {
+                setLocale(Locale.forLanguageTag(language))
+                this.fontScale = fontScale
+            }
+        )
 
     private fun openThreeSongs(): List<Song> {
         val titles = listOf("First", "Second", "Third").map { name ->

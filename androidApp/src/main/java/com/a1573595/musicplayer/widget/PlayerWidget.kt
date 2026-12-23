@@ -7,8 +7,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.common.format.toSystemText
@@ -16,6 +19,14 @@ import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.data.player.openAppIntent
 import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.domain.player.WidgetCommand
+
+private const val RowMinHeight = 50f
+private const val StackMinHeight = 100f
+private const val WideMinHeight = 140f
+
+/** The padding and the buttons, which leave the rest of the height to the title. */
+private const val StackChrome = 64f
+private const val WideChrome = 80f
 
 class PlayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
@@ -30,49 +41,97 @@ class PlayerWidget : AppWidgetProvider() {
         }
 
         fun createViews(context: Context, state: PlaybackState): RemoteViews {
-            val song = state.currentSong
-            val title = when {
-                song != null -> song.name.toSystemText()
-                state.songs == null -> context.getString(R.string.widget_open_app)
-                else -> context.getString(R.string.no_song_found)
-            }
-            val playCommand = if (state.isPlaying) WidgetCommand.Pause else WidgetCommand.Play
+            val layouts = WidgetLayouts(context, state)
 
-            return RemoteViews(context.packageName, R.layout.widget_stack).apply {
-                setTextViewText(R.id.widget_title, title)
-                setViewVisibility(R.id.widget_buttons, if (song == null) View.GONE else View.VISIBLE)
-                setImageViewResource(
-                    R.id.widget_play,
-                    if (state.isPlaying) R.drawable.widget_pause else R.drawable.widget_play
-                )
-                // The launcher would read the layout's own texts in its language, not in the app's.
-                setContentDescription(R.id.widget_previous, context.getString(R.string.previous))
-                setContentDescription(
-                    R.id.widget_play,
-                    context.getString(if (state.isPlaying) R.string.pause else R.string.play)
-                )
-                setContentDescription(R.id.widget_next, context.getString(R.string.next))
-                setOnClickPendingIntent(
-                    R.id.widget_previous,
-                    commandIntent(context, WidgetCommand.Previous, song?.id)
-                )
-                setOnClickPendingIntent(R.id.widget_play, commandIntent(context, playCommand, song?.id))
-                setOnClickPendingIntent(R.id.widget_next, commandIntent(context, WidgetCommand.Next, song?.id))
-                setOnClickPendingIntent(android.R.id.background, openAppIntent(context))
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RemoteViews(layouts.bySize())
+            } else {
+                RemoteViews(layouts.row(), layouts.stack(titleLines = 1))
             }
         }
+    }
+}
 
-        private fun commandIntent(context: Context, command: WidgetCommand, shownSongId: String?): PendingIntent {
-            val intent = Intent(context, PlayerService::class.java)
-                .setAction(command.name)
-                .putExtra(PlayerService.EXTRA_SHOWN_SONG_ID, shownSongId)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+private class WidgetLayouts(private val context: Context, private val state: PlaybackState) {
+    private val song = state.currentSong
+    private val title = when {
+        song != null -> song.name.toSystemText()
+        state.songs == null -> context.getString(R.string.widget_open_app)
+        else -> context.getString(R.string.no_song_found)
+    }
+    private val openApp = openAppIntent(context)
+    private val previous = commandIntent(WidgetCommand.Previous)
+    private val play = commandIntent(if (state.isPlaying) WidgetCommand.Pause else WidgetCommand.Play)
+    private val next = commandIntent(WidgetCommand.Next)
 
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                PendingIntent.getForegroundService(context, 0, intent, flags)
-            } else {
-                PendingIntent.getService(context, 0, intent, flags)
-            }
+    /** Android takes the closest of these sizes that fits, so the stack is there for both widths. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    fun bySize(): Map<SizeF, RemoteViews> = buildMap {
+        put(SizeF(180f, RowMinHeight), row(isNarrow = true))
+        put(SizeF(270f, RowMinHeight), row())
+
+        for (width in listOf(180f, 270f)) {
+            put(SizeF(width, StackMinHeight), stack(titleLines = 1))
+            val tall = StackChrome + twoLines(fontSize = 16f)
+            // A taller one would be closer than the wide layout in a widget that is wide enough for that.
+            if (tall <= WideMinHeight) put(SizeF(width, tall), stack(titleLines = 2))
+        }
+
+        put(SizeF(300f, WideMinHeight), wide(titleLines = 1))
+        put(SizeF(300f, maxOf(WideMinHeight, WideChrome + twoLines(fontSize = 18f))), wide(titleLines = 2))
+    }
+
+    fun row(isNarrow: Boolean = false) = layout(R.layout.widget_row, titleLines = 1).apply {
+        val padding = (4 * context.resources.displayMetrics.density).toInt()
+        setViewPadding(R.id.widget_play, padding, padding, padding, padding)
+        // Both widths set these, because Android keeps the views when a widget goes from one to the other.
+        setViewVisibility(R.id.widget_disc, if (isNarrow) View.GONE else View.VISIBLE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setViewLayoutWidth(R.id.widget_buttons, if (isNarrow) 144f else 168f, TypedValue.COMPLEX_UNIT_DIP)
+        }
+    }
+
+    fun stack(titleLines: Int) = layout(R.layout.widget_stack, if (song == null) 2 else titleLines)
+
+    private fun wide(titleLines: Int) = layout(R.layout.widget_wide, if (song == null) 2 else titleLines)
+
+    private fun layout(layout: Int, titleLines: Int) = RemoteViews(context.packageName, layout).apply {
+        setTextViewText(R.id.widget_title, title)
+        setInt(R.id.widget_title, "setMaxLines", titleLines)
+        setViewVisibility(R.id.widget_buttons, if (song == null) View.GONE else View.VISIBLE)
+        setImageViewResource(
+            R.id.widget_play,
+            if (state.isPlaying) R.drawable.widget_pause else R.drawable.widget_play
+        )
+        // The launcher would read the layout's own texts in its language, not in the app's.
+        setContentDescription(R.id.widget_previous, context.getString(R.string.previous))
+        setContentDescription(
+            R.id.widget_play,
+            context.getString(if (state.isPlaying) R.string.pause else R.string.play)
+        )
+        setContentDescription(R.id.widget_next, context.getString(R.string.next))
+        setOnClickPendingIntent(R.id.widget_previous, previous)
+        setOnClickPendingIntent(R.id.widget_play, play)
+        setOnClickPendingIntent(R.id.widget_next, next)
+        setOnClickPendingIntent(android.R.id.background, openApp)
+    }
+
+    /** In dp. Chinese lines are 1.45 times the font size, which is more than Latin ones. */
+    private fun twoLines(fontSize: Float): Float {
+        val metrics = context.resources.displayMetrics
+        return 2 * 1.45f * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize, metrics) / metrics.density
+    }
+
+    private fun commandIntent(command: WidgetCommand): PendingIntent {
+        val intent = Intent(context, PlayerService::class.java)
+            .setAction(command.name)
+            .putExtra(PlayerService.EXTRA_SHOWN_SONG_ID, song?.id)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(context, 0, intent, flags)
+        } else {
+            PendingIntent.getService(context, 0, intent, flags)
         }
     }
 }
