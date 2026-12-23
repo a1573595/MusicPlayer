@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.a1573595.musicplayer.common.format.toSystemText
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.VinylDisc
@@ -57,13 +58,13 @@ internal fun BottomMiniPlayer(
             VinylDisc(discAngle, Modifier.sharedDisc().size(48.dp).testTag(TestTags.MiniPlayerDisc))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
-                    text = song.name,
+                    text = song.name.toSystemText(),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     modifier = Modifier.sharedTitle().testTag(TestTags.MiniPlayerTitle)
                 )
                 Text(
-                    text = song.author,
+                    text = song.author.toSystemText(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,

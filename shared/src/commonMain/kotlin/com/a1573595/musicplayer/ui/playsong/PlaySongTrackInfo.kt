@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.common.format.TimeFormatter
+import com.a1573595.musicplayer.common.format.toSystemText
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.resources.Res
@@ -72,7 +73,7 @@ internal fun PlaySongTrackInfo(
         ) {
             if (song != null) {
                 Text(
-                    text = song.name,
+                    text = song.name.toSystemText(),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     modifier = Modifier.sharedTitle().testTag(TestTags.TrackTitle)

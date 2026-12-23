@@ -36,6 +36,7 @@ import com.a1573595.musicplayer.ui.appTest
 import com.a1573595.musicplayer.ui.assertCount
 import com.a1573595.musicplayer.ui.bounds
 import com.a1573595.musicplayer.ui.node
+import com.a1573595.musicplayer.ui.openPlayer
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -178,6 +179,24 @@ class SongListScreenTest {
             assertEquals("Song 3", test.currentName)
             assertTrue(test.isPlaying)
         }
+
+    @Test
+    fun longTitleAndArtist_areShownTo200Characters_andFoundByTheirEnd() {
+        val (name, author) = listOf("n", "a").map { it.repeat(200) }
+        val songs = listOf(testSong(1, "$name title end", "$author artist end"), testSong(2))
+        appTest(TestPlayer(songs)) {
+            for (end in listOf("title end", "artist end")) {
+                node(TestTags.SearchInput).performTextReplacement(end)
+                assertCount(0, TestTags.songItem("Song 2"))
+                onNodeWithTag(TestTags.songItem(name)).assertTextEquals(name, author, "01:01")
+            }
+            node(TestTags.MiniPlayerTitle).assertTextEquals(name)
+            node(TestTags.MiniPlayerArtist).assertTextEquals(author)
+
+            openPlayer()
+            node(TestTags.TrackTitle).assertTextEquals(name)
+        }
+    }
 
     @Test
     fun searchWithoutAMatch_saysSo_andKeepsTheMiniPlayer() = appTest {

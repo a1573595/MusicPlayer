@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.common.format.TimeFormatter
+import com.a1573595.musicplayer.common.format.toSystemText
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.VinylDisc
@@ -24,6 +25,7 @@ import com.a1573595.musicplayer.ui.VinylDisc
 @Composable
 internal fun SongListItem(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = song.name.toSystemText()
 
     Column(modifier) {
         Row(
@@ -31,20 +33,20 @@ internal fun SongListItem(song: Song, onClick: () -> Unit, modifier: Modifier = 
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .testTag(TestTags.songItem(song.name))
+                .testTag(TestTags.songItem(name))
                 .heightIn(min = 71.dp)
                 .padding(start = 18.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
         ) {
             VinylDisc(angle = { 20f }, modifier = Modifier.size(40.dp))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(
-                    text = song.name,
+                    text = name,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = song.author,
+                    text = song.author.toSystemText(),
                     color = secondaryColor,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
