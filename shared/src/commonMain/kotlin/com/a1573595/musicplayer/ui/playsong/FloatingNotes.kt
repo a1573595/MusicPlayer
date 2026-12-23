@@ -27,7 +27,6 @@ import com.a1573595.musicplayer.resources.ic_note_double
 import com.a1573595.musicplayer.resources.ic_note_single
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.theme.LocalVinylColors
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import kotlin.random.Random
 
@@ -61,7 +60,7 @@ internal fun FloatingNotes(
     LaunchedEffect(isActive) {
         while (isActive) {
             notes += FloatingNote(isNextDouble())
-            delay(NoteIntervalMillis)
+            delayToFrame(NoteIntervalMillis)
         }
     }
 

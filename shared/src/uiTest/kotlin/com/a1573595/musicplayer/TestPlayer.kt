@@ -57,7 +57,12 @@ internal class TestPlayer(songs: List<Song>? = testSongs(3)) {
 }
 
 internal class TestEngine(private val onEvent: (EngineEvent) -> Unit) : PlaybackEngine {
+    /** How often the app asked for the position. */
+    var progressReads = 0
+        private set
+
     override var progress = 0
+        get() = field.also { progressReads++ }
 
     override fun open(song: Song) = true
 

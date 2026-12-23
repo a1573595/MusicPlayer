@@ -40,7 +40,6 @@ import com.a1573595.musicplayer.resources.Res
 import com.a1573595.musicplayer.resources.playback_position
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.sharedTitle
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 private const val ProgressPollMillis = 500L
@@ -62,7 +61,7 @@ internal fun PlaySongTrackInfo(
         if (!isVisible || isDragging) return@LaunchedEffect
         do {
             progress = player.progress()
-            delay(ProgressPollMillis)
+            delayToFrame(ProgressPollMillis)
         } while (state.isPlaying)
     }
 
