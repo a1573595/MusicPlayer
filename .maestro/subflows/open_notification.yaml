@@ -1,0 +1,19 @@
+appId: com.a1573595.musicplayer
+---
+# The notification shade opens from the screen edge, which has no identifier.
+- swipe:
+    start: "30%, 0%"
+    end: "30%, 80%"
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/tv_name"}
+    timeout: 10000
+# Collapsed below other notifications: pulling it down expands it.
+- runFlow:
+    when: {notVisible: {id: "com.a1573595.musicplayer:id/img_play"}}
+    commands:
+      - swipe:
+          from: {id: "com.a1573595.musicplayer:id/tv_name"}
+          direction: DOWN
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/img_play"}
+    timeout: 5000

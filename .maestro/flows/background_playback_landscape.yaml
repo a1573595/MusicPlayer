@@ -1,0 +1,8 @@
+appId: com.a1573595.musicplayer
+name: background_playback_landscape
+tags: [android, ios, wide, wide_only]
+---
+- runFlow: ../subflows/launch.yaml
+- setOrientation: LANDSCAPE_LEFT
+- runFlow: ../subflows/play_in_background.yaml
+- setOrientation: PORTRAIT

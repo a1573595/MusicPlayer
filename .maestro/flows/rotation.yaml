@@ -1,0 +1,44 @@
+appId: com.a1573595.musicplayer
+name: rotation
+tags: [android, ios, wide]
+---
+# A long song from its middle: one that started again would show 00:xx.
+- runFlow: ../subflows/window_start.yaml
+- runFlow:
+    when: {visible: {id: "play_song_back_button"}}
+    file: ../subflows/close_player.yaml
+- tapOn: {id: "song_search_bar_input"}
+- inputText: "charlie"
+- extendedWaitUntil:
+    notVisible: {id: "song_item.E2E Alpha"}
+    timeout: 5000
+- runFlow:
+    when: {platform: Android}
+    commands:
+      - hideKeyboard
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - pressKey: Enter
+
+- setOrientation: LANDSCAPE_LEFT
+- runFlow: ../subflows/rotation_check.yaml
+- setOrientation: PORTRAIT
+- runFlow: ../subflows/rotation_check.yaml
+
+# The same with only the player on the screen. A wide window shows both, and has nothing to open.
+- runFlow:
+    when: {visible: {id: "bottom_mini_player_content"}}
+    commands:
+      - runFlow: ../subflows/open_player.yaml
+      - setOrientation: LANDSCAPE_LEFT
+      - extendedWaitUntil:
+          visible: {id: "play_song_back_button"}
+          timeout: 10000
+      - runFlow: ../subflows/rotation_player_check.yaml
+      - setOrientation: PORTRAIT
+      - extendedWaitUntil:
+          visible: {id: "play_song_back_button"}
+          timeout: 10000
+- runFlow: ../subflows/rotation_player_check.yaml
+- tapOn: {id: "play_song_play_pause_button.playing"}

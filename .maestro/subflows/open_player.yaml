@@ -1,0 +1,9 @@
+appId: com.a1573595.musicplayer
+---
+- tapOn: {id: "bottom_mini_player_content"}
+- extendedWaitUntil:
+    visible: {id: "play_song_back_button"}
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: {id: "bottom_mini_player_content"}
+    timeout: 5000

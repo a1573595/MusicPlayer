@@ -1,0 +1,5 @@
+appId: com.a1573595.musicplayer
+---
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Charlie"}
+- assertVisible: {id: "play_song_play_pause_button.playing"}
+- assertVisible: {id: "play_song_track_progress_text", text: "01:[3-5][0-9]|02:[0-9][0-9]"}

@@ -1,0 +1,9 @@
+appId: com.a1573595.musicplayer
+---
+# The playing song's file went away in the background: the song after it plays.
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E 繁體歌名"}
+    timeout: 10000
+- assertVisible: {id: "bottom_mini_player_play_pause.playing"}
+- assertNotVisible: {id: "song_item.E2E Delta .*"}
+- tapOn: {id: "bottom_mini_player_play_pause.playing"}

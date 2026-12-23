@@ -1,0 +1,8 @@
+appId: com.a1573595.musicplayer
+---
+# A long song, so that it is still playing when the files have changed.
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_play_pause.playing"}

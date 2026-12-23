@@ -1,0 +1,34 @@
+appId: com.a1573595.musicplayer
+---
+# Texts are checked on elements found by identifier: a missing element and a wrong language fail at different steps.
+- runFlow: launch.yaml
+- assertVisible: {id: "song_search_bar_hint"}
+- assertVisible: {id: "song_search_bar_hint", text: "${HINT}"}
+- assertVisible: {id: "song_search_bar_info", containsChild: {text: "${INFO}"}}
+- assertVisible: {id: "bottom_mini_player_play_pause.paused", text: "${PLAY}"}
+- takeScreenshot: "${NAME}_list"
+- tapOn: {id: "song_search_bar_info"}
+- extendedWaitUntil:
+    visible: {id: "song_search_bar_info_project"}
+    timeout: 5000
+- assertVisible: {id: "song_search_bar_info_project", containsChild: {text: "${PROJECT}"}}
+- assertVisible: {id: "song_search_bar_info_privacy", containsChild: {text: "${PRIVACY}"}}
+- takeScreenshot: "${NAME}_info_menu"
+- pressKey: Back
+- tapOn: {id: "song_item.E2E_NoTag"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_artist", text: "${UNKNOWN}"}
+- assertVisible: {id: "bottom_mini_player_play_pause.playing", text: "${PAUSE}"}
+- runFlow: open_notification.yaml
+- assertVisible: {id: "com.a1573595.musicplayer:id/img_next", text: "${NEXT}"}
+- takeScreenshot: "${NAME}_notification"
+- pressKey: Back
+- tapOn: {id: "song_search_bar_input"}
+# Letters would be turned into Chinese by the keyboard of that language.
+- inputText: "@@@"
+- extendedWaitUntil:
+    visible: {id: "song_list_no_match_message"}
+    timeout: 5000
+- assertVisible: {id: "song_list_no_match_message", text: "${NO_MATCH}"}

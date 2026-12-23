@@ -1,0 +1,15 @@
+appId: com.a1573595.musicplayer
+---
+# Another song's file went away in the background: the playing one goes on, and the next one is still the next one.
+- extendedWaitUntil:
+    notVisible: {id: "song_item.E2E Alpha"}
+    timeout: 10000
+- assertVisible: {id: "song_item.E2E Bravo"}
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+- assertVisible: {id: "bottom_mini_player_play_pause.playing"}
+- runFlow: open_player.yaml
+- tapOn: {id: "play_song_forward_button"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Delta .*"}
+    timeout: 5000
+- runFlow: close_player.yaml

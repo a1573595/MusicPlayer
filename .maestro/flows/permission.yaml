@@ -1,0 +1,62 @@
+appId: com.a1573595.musicplayer
+name: permission
+tags: [android]
+---
+- launchApp:
+    clearState: true
+    permissions: {all: unset, medialibrary: unset}
+- extendedWaitUntil:
+    visible: {id: ".*:id/permission_deny_button"}
+    timeout: 20000
+- tapOn: {id: ".*:id/permission_deny_button"}
+- extendedWaitUntil:
+    visible: {id: "permission_dialog_message"}
+    timeout: 10000
+- assertNotVisible: {id: "song_list_empty_message"}
+- takeScreenshot: permission_dialog
+- tapOn: {id: "permission_dialog_disagree"}
+- extendedWaitUntil:
+    notVisible: {id: "permission_dialog_message"}
+    timeout: 5000
+- assertNotVisible: {id: "song_search_bar_input"}
+
+# Asked again; agreeing to the explanation opens the system settings.
+- launchApp:
+    permissions: {all: unset, medialibrary: unset}
+- extendedWaitUntil:
+    visible: {id: ".*:id/permission_deny.*_button"}
+    timeout: 20000
+- tapOn: {id: ".*:id/permission_deny.*_button"}
+- extendedWaitUntil:
+    visible: {id: "permission_dialog_agree"}
+    timeout: 10000
+- tapOn: {id: "permission_dialog_agree"}
+- extendedWaitUntil:
+    notVisible: {id: "song_search_bar_input"}
+    timeout: 10000
+# The page has no identifiers on Android 15; the picture shows which one it is.
+- takeScreenshot: app_settings
+
+# Granted in the settings: the songs load on the way back. Notifications stay refused.
+- launchApp:
+    stopApp: false
+    permissions: {medialibrary: allow, notifications: deny}
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E Alpha"}
+    timeout: 20000
+- assertNotVisible: {id: "permission_dialog_message"}
+- tapOn: {id: "song_item.E2E Alpha"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Alpha"}
+- tapOn: {id: "bottom_mini_player_play_pause.playing"}
+
+# Revoked: asked once more instead of an empty list. After two refusals Android 11 and later
+# do not ask again, so the app explains at once.
+- launchApp:
+    permissions: {all: unset, medialibrary: unset}
+- extendedWaitUntil:
+    visible: {id: ".*:id/permission_deny.*_button|permission_dialog_message"}
+    timeout: 20000
+- assertNotVisible: {id: "song_list_empty_message"}

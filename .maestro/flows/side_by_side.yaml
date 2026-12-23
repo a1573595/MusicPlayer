@@ -1,0 +1,49 @@
+appId: com.a1573595.musicplayer
+name: side_by_side
+tags: [android, ios, wide, wide_only]
+---
+# Needs a window of at least 600 x 480: a tablet, an iPad or an open foldable.
+- runFlow: ../subflows/launch.yaml
+- assertVisible: {id: "song_search_bar_input"}
+- assertVisible: {id: "play_song_play_pause_button.paused"}
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+- assertVisible: {id: "play_song_track_progress_text", text: "00:00"}
+- assertNotVisible: {id: "bottom_mini_player_content"}
+- assertNotVisible: {id: "play_song_back_button"}
+
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Charlie"}
+    timeout: 5000
+- assertVisible: {id: "play_song_play_pause_button.playing"}
+- assertVisible: {id: "song_item.E2E Alpha"}
+- assertNotVisible: {id: "play_song_back_button"}
+
+# Searching changes the list only. The keyboard may cover the lower half of the player.
+- tapOn: {id: "song_search_bar_input"}
+- inputText: "bravo"
+- extendedWaitUntil:
+    notVisible: {id: "song_item.E2E Alpha"}
+    timeout: 5000
+- assertVisible: {id: "song_item.E2E Bravo"}
+- takeScreenshot: side_by_side_keyboard
+- runFlow:
+    when: {platform: Android}
+    commands:
+      - hideKeyboard
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - pressKey: Enter
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Charlie"}
+    timeout: 5000
+- tapOn: {id: "song_item.E2E Bravo"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Bravo"}
+    timeout: 5000
+- tapOn: {id: "play_song_play_pause_button.playing"}
+- extendedWaitUntil:
+    visible: {id: "play_song_play_pause_button.paused"}
+    timeout: 5000
+- takeScreenshot: side_by_side

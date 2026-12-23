@@ -1,0 +1,7 @@
+appId: com.a1573595.musicplayer
+---
+# The app stayed open since the last flow.
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E New"}
+    timeout: 15000
+- assertVisible: {id: "song_item.E2E Alpha"}

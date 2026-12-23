@@ -1,0 +1,21 @@
+appId: com.a1573595.musicplayer
+name: back_to_exit
+tags: [android]
+---
+- runFlow: ../subflows/launch.yaml
+- pressKey: Back
+- runScript:
+    file: ../scripts/wait.js
+    env: {SECONDS: "3"}
+- assertVisible: {id: "song_search_bar_input"}
+# Too late for the first press, so this one counts as a first press again.
+- pressKey: Back
+- assertVisible: {id: "song_search_bar_input"}
+- runScript:
+    file: ../scripts/wait.js
+    env: {SECONDS: "3"}
+- pressKey: Back
+- pressKey: Back
+- extendedWaitUntil:
+    notVisible: {id: "song_search_bar_input"}
+    timeout: 5000

@@ -1,0 +1,6 @@
+appId: com.a1573595.musicplayer
+---
+# Not playing, because a playing song keeps the process alive.
+- runFlow: launch.yaml
+- runFlow: open_player.yaml
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Alpha"}

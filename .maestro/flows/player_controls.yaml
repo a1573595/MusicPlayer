@@ -1,0 +1,80 @@
+appId: com.a1573595.musicplayer
+name: player_controls
+tags: [android, ios]
+---
+# The test songs must be the only songs: the ends of the list are checked.
+- runFlow: ../subflows/launch.yaml
+- tapOn: {id: "song_item.E2E Alpha"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Alpha"}
+# Paused here and not in the player: on a busy machine the song, 20 seconds long, ends before the player's button is tapped.
+- tapOn: {id: "bottom_mini_player_play_pause.playing"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.paused"}
+    timeout: 5000
+- runFlow: ../subflows/open_player.yaml
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+- assertVisible: {id: "play_song_track_duration_text", text: "00:20"}
+- assertVisible: {id: "play_song_play_pause_button.paused"}
+
+- tapOn: {id: "play_song_forward_button"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Bravo"}
+    timeout: 5000
+- tapOn: {id: "play_song_backward_button"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+    timeout: 5000
+- tapOn: {id: "play_song_backward_button"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E_NoTag"}
+    timeout: 5000
+- tapOn: {id: "play_song_forward_button"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+    timeout: 5000
+
+# Repeat: the song ends and starts again instead of going on to the next one.
+- tapOn: {id: "play_song_repeat_button.off"}
+- extendedWaitUntil:
+    visible: {id: "play_song_repeat_button.on"}
+    timeout: 5000
+- tapOn: {id: "play_song_seek_bar"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_progress_text", text: "00:1[0-9]"}
+    timeout: 8000
+- extendedWaitUntil:
+    visible: {id: "play_song_track_progress_text", text: "00:0[0-9]"}
+    timeout: 20000
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+- assertVisible: {id: "play_song_play_pause_button.playing"}
+- tapOn: {id: "play_song_repeat_button.on"}
+- extendedWaitUntil:
+    visible: {id: "play_song_repeat_button.off"}
+    timeout: 5000
+- tapOn: {id: "play_song_random_button.off"}
+- extendedWaitUntil:
+    visible: {id: "play_song_random_button.on"}
+    timeout: 5000
+- tapOn: {id: "play_song_random_button.on"}
+- extendedWaitUntil:
+    visible: {id: "play_song_random_button.off"}
+    timeout: 5000
+
+- runFlow: ../subflows/close_player.yaml
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+    timeout: 5000
+- runFlow: ../subflows/open_player.yaml
+- tapOn: {id: "play_song_seek_bar"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_progress_text", text: "01:[3-5][0-9]"}
+    timeout: 8000
+- takeScreenshot: player
+- tapOn: {id: "play_song_play_pause_button.playing"}
+- runFlow: ../subflows/close_player.yaml
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+- assertVisible: {id: "bottom_mini_player_play_pause.paused"}
