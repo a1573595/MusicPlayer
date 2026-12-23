@@ -5,15 +5,23 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
@@ -40,6 +48,7 @@ private const val InfoPrivacy = "song_search_bar_info_privacy"
 private const val SongList = "song_list"
 private const val NoMatchMessage = "song_list_no_match_message"
 private const val MiniPlayer = "bottom_mini_player_content"
+private const val MiniPlayerPlayPause = "bottom_mini_player_play_pause.paused"
 private const val MiniPlayerTitle = "bottom_mini_player_title"
 private const val BackButton = "play_song_back_button"
 private const val PlayerTitle = "play_song_track_title_text"
@@ -61,6 +70,7 @@ class SongListActivityTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.setInTouchMode(true)
         app.stopPlayerServiceForE2E()
         composeRule.mainClock.autoAdvance = false
     }
@@ -236,6 +246,127 @@ class SongListActivityTest {
         )
     }
 
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_staysClosed_whenTheAppOpens() {
+        insertSong("Song")
+        open()
+
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_opensOnATapOnTheSearch_andClosesOnTheSearchKey() {
+        val song = insertSong("Song")
+        open()
+
+        node(SearchInput).performClick()
+        waitForKeyboard()
+        node(SearchInput).assertIsFocused().performTextInput(song)
+        node(SearchInput).performImeAction()
+
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused().assertTextContains(song)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_staysClosed_whenASongIsTapped() {
+        val song = insertSong("Song")
+        open()
+        node(SearchInput).performTextInput(song)
+        waitForKeyboard()
+
+        tapSong(song)
+        assertKeyboardStaysClosed()
+
+        node(SearchInput).performClick()
+        waitForKeyboard()
+        pressBack()
+        tapSong(song)
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused().assertTextContains(song)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_staysClosed_onTheWayBackFromThePlayer() {
+        insertSong("Song")
+        open()
+        openPlayer()
+        assertKeyboardStaysClosed()
+
+        pressBack()
+        advance(1_500)
+        assertOnList()
+        assertKeyboardStaysClosed()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_closes_whenTheActivityIsRecreated() {
+        val song = insertSong("Song")
+        open()
+        node(SearchInput).performTextInput(song)
+        waitForKeyboard()
+
+        recreate()
+        waitForNode(MiniPlayer)
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused().assertTextContains(song)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun hardwareKeys_openTheKeyboardOnlyInTheSearch() {
+        val song = insertSong("Song")
+        instrumentation.setInTouchMode(false)
+        open()
+        assertFalse(activity.window.decorView.isInTouchMode)
+        assertKeyboardStaysClosed()
+
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_TAB))
+        waitForKeyboard()
+        instrumentation.sendStringSync(song.lowercase())
+        waitUntil("the typed text") {
+            composeRule.mainClock.advanceTimeByFrame()
+            state.songs.orEmpty().count { count(item(it.name)) > 0 } == 1
+        }
+        node(SearchInput).assertTextContains(song.lowercase())
+        press(KeyEvent.KEYCODE_ENTER)
+        assertKeyboardStaysClosed()
+
+        moveTo(item(song))
+        press(KeyEvent.KEYCODE_ENTER)
+        waitUntil("$song to play") { state.currentSong?.name == song && state.isPlaying }
+        assertKeyboardStaysClosed()
+
+        moveTo(MiniPlayer)
+        press(KeyEvent.KEYCODE_ENTER)
+        waitForNode(BackButton)
+        advance(1_500)
+        pressBack()
+        advance(1_500)
+        assertOnList()
+        assertKeyboardStaysClosed()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun hardwareKeys_reachEveryControl_andStopNowhereElse() {
+        val song = insertSong("Song")
+        open()
+        node(SearchInput).performTextInput(song)
+        waitForKeyboard()
+        press(KeyEvent.KEYCODE_SHIFT_LEFT)
+        node(SearchInput).performImeAction()
+        assertKeyboardStaysClosed()
+
+        val controls = setOf(SearchInput, SearchInfo, item(song), MiniPlayer, MiniPlayerPlayPause)
+        assertEquals(controls, List(controls.size) { focusAfter(KeyEvent.KEYCODE_TAB) }.toSet())
+
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_TAB))
+        assertEquals(
+            listOf(item(song), MiniPlayer),
+            List(2) { focusAfter(KeyEvent.KEYCODE_DPAD_DOWN) }
+        )
+    }
+
     /** Takes the pages that would open in the browser. */
     private class FakeBrowser : Instrumentation.ActivityMonitor() {
         val urls = mutableListOf<String?>()
@@ -314,6 +445,56 @@ class SongListActivityTest {
         assertTrue(instrumentation.uiAutomation.performGlobalAction(GLOBAL_ACTION_BACK))
         SystemClock.sleep(500)
     }
+
+    private fun isKeyboardOpen(): Boolean {
+        var isOpen = false
+        onMain {
+            isOpen = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return isOpen
+    }
+
+    private fun waitForKeyboard() = waitUntil("the keyboard to open") {
+        composeRule.mainClock.advanceTimeByFrame()
+        isKeyboardOpen()
+    }
+
+    private fun assertKeyboardStaysClosed() {
+        waitUntil("the keyboard to close") {
+            composeRule.mainClock.advanceTimeByFrame()
+            !isKeyboardOpen()
+        }
+        repeat(20) {
+            advance(100)
+            SystemClock.sleep(100)
+            assertFalse("the keyboard opened by itself, focus: ${focusedTags()}", isKeyboardOpen())
+        }
+    }
+
+    private fun press(key: Int) {
+        instrumentation.sendKeyDownUpSync(key)
+        advance(500)
+    }
+
+    private fun moveTo(tag: String) {
+        var presses = 0
+        while (focusAfter(KeyEvent.KEYCODE_TAB) != tag) assertTrue("no way to $tag", ++presses < 10)
+    }
+
+    /** The only control that has the focus once the key was handled. */
+    private fun focusAfter(key: Int): String? {
+        press(key)
+        waitUntil("a control to take the focus") {
+            composeRule.mainClock.advanceTimeByFrame()
+            focusedTags().size == 1
+        }
+        return focusedTags().single()
+    }
+
+    private fun focusedTags() = composeRule.onAllNodes(isFocused(), useUnmergedTree = true)
+        .fetchSemanticsNodes(false)
+        .map { it.config.getOrNull(SemanticsProperties.TestTag) }
 
     private fun item(name: String) = "song_item.$name"
 
