@@ -23,6 +23,12 @@ class PlaybackQueue(
         items = songs.toList()
     }
 
+    /** Stays on the current song when no song has this id. */
+    fun select(id: String) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index >= 0) currentIndex = index
+    }
+
     /** Updates the song instead when the queue already has its id. */
     fun addIfAbsent(song: Song): Boolean {
         if (items.any { it.id == song.id }) {

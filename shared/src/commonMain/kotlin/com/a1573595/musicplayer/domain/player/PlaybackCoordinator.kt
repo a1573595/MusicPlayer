@@ -8,13 +8,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 /** Not thread-safe: call it, and run [scope], on the main thread only. */
 class PlaybackCoordinator(
     private val queue: PlaybackQueue,
     private val engine: PlaybackEngine,
     private val songRepository: SongRepository,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     private val onPlaybackStart: () -> Unit,
     private val onPlaybackUnavailable: () -> Unit
 ) {
@@ -22,6 +23,8 @@ class PlaybackCoordinator(
     private var isLoading = false
     private var isPlaying = false
     private var loadJob: Job? = null
+    private var songIdToSelect: String? = null
+    internal val widgetCommands = Mutex()
 
     private val _state = MutableStateFlow(createState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -78,6 +81,12 @@ class PlaybackCoordinator(
         }
     }
 
+    /** Makes this song the current one when a reading finishes, even if [reloadSongs] restarts it before that. */
+    fun reloadSongs(selectedId: String?) {
+        songIdToSelect = selectedId
+        reloadSongs()
+    }
+
     fun onEngineEvent(event: EngineEvent) {
         when (event) {
             EngineEvent.Completed -> {
@@ -106,6 +115,8 @@ class PlaybackCoordinator(
     private fun replaceSongs(songs: List<Song>) {
         val previousSong = queue.currentSong()
         queue.replaceSongs(songs)
+        songIdToSelect?.let(queue::select)
+        songIdToSelect = null
 
         if (queue.currentSong()?.id != previousSong?.id) {
             if (isPlaying) {

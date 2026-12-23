@@ -111,6 +111,25 @@ class PlaybackQueueTest {
     }
 
     @Test
+    fun select_movesToTheSongWithTheId() {
+        val queue = PlaybackQueue(songs = songs)
+
+        queue.select("3")
+
+        assertEquals(songs[2], queue.currentSong())
+        assertEquals(songs[0], queue.next())
+    }
+
+    @Test
+    fun select_withAnUnknownIdStaysOnTheCurrentSong() {
+        val queue = PlaybackQueue(songs = songs, currentIndex = 1)
+
+        queue.select("gone")
+
+        assertEquals(songs[1], queue.currentSong())
+    }
+
+    @Test
     fun addIfAbsent_addsNewSongOnlyOnce() {
         val queue = PlaybackQueue(songs = listOf(songs[0]))
 
