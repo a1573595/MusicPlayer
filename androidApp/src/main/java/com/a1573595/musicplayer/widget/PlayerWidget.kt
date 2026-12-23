@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.util.SizeF
 import android.util.TypedValue
@@ -24,9 +25,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 private const val RowMinHeight = 50f
-private const val StackMinHeight = 100f
 private const val WideMinHeight = 140f
 
 /** The padding and the buttons, which leave the rest of the height to the title. */
@@ -36,6 +37,9 @@ private const val WideChrome = 80f
 /** Heights in font sizes, for Chinese, whose lines are taller. The space below a single line may be cut. */
 private const val OneLine = 1.3f
 private const val TwoLines = 2 * 1.45f
+
+/** Larger text leaves no room for the title beside or above the buttons. */
+private const val MaxFontScale = 1.5f
 
 /** Android stops the app when a broadcast takes 10 seconds. */
 private const val MaxReadingMillis = 8_000L
@@ -86,6 +90,9 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         state.songs == null -> context.getString(R.string.widget_open_app)
         else -> context.getString(R.string.no_song_found)
     }
+    private val metrics = context.createConfigurationContext(
+        Configuration(context.resources.configuration).apply { fontScale = fontScale.coerceAtMost(MaxFontScale) }
+    ).resources.displayMetrics
     private val openApp = openAppIntent(context)
     private val previous = commandIntent(WidgetCommand.Previous)
     private val play = commandIntent(if (state.isPlaying) WidgetCommand.Pause else WidgetCommand.Play)
@@ -102,12 +109,12 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         }
 
         // A row leaves little room for the title, so the stack takes over as soon as one line fits.
-        val low = minOf(StackMinHeight, StackChrome + OneLine * inDp(16f))
+        val low = StackChrome + OneLine * inDp(16f)
+        // The largest font keeps this below the wide layout, which has to be closer in a widget wide enough for it.
         val tall = StackChrome + TwoLines * inDp(16f)
         for (width in listOf(180f, 270f)) {
             put(SizeF(width, low), stack(titleLines = 1))
-            // A taller one would be closer than the wide layout in a widget that is wide enough for that.
-            if (tall <= WideMinHeight) put(SizeF(width, tall), stack(titleLines = 2))
+            put(SizeF(width, tall), stack(titleLines = 2))
         }
 
         put(SizeF(300f, WideMinHeight), wide(titleLines = 1))
@@ -131,10 +138,18 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
 
     private fun stack(titleLines: Int) = layout(R.layout.widget_stack, if (song == null) 2 else titleLines)
 
-    private fun wide(titleLines: Int) = layout(R.layout.widget_wide, if (song == null) 2 else titleLines)
+    private fun wide(titleLines: Int) =
+        layout(R.layout.widget_wide, if (song == null) 2 else titleLines, fontSize = 18f)
 
-    private fun layout(layout: Int, titleLines: Int) = RemoteViews(context.packageName, layout).apply {
+    private fun layout(
+        layout: Int,
+        titleLines: Int,
+        fontSize: Float = 16f
+    ) = RemoteViews(context.packageName, layout).apply {
         setTextViewText(R.id.widget_title, title)
+        // The launcher would scale sp without the limit. Whole pixels, as Android takes them from a layout.
+        val pixels = (inDp(fontSize) * metrics.density).roundToInt()
+        setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_DIP, pixels / metrics.density)
         setInt(R.id.widget_title, "setMaxLines", titleLines)
         val buttons = if (song == null) View.GONE else View.VISIBLE
         setViewVisibility(R.id.widget_buttons, buttons)
@@ -157,10 +172,8 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
         setOnClickPendingIntent(android.R.id.background, openApp)
     }
 
-    private fun inDp(fontSize: Float): Float {
-        val metrics = context.resources.displayMetrics
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize, metrics) / metrics.density
-    }
+    private fun inDp(fontSize: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize, metrics) / metrics.density
 
     private fun commandIntent(command: WidgetCommand): PendingIntent {
         val intent = Intent(context, PlayerService::class.java)

@@ -143,6 +143,34 @@ class PlayerWidgetTest {
         assertEquals(0, large.layout.getEllipsisCount(0))
     }
 
+    @Test
+    fun fontAbove150Percent_looksLike150Percent() {
+        val sizes = listOf(
+            Size(276, 51), Size(553, 51), Size(279, 92), Size(279, 93), Size(378, 93), Size(276, 102), Size(276, 200),
+            Size(300, 140), Size(390, 200)
+        )
+        val states = listOf("Amber Platform", "琥珀色的月台", LongTitle).map { stateOf(song.copy(name = it)) } +
+            PlaybackState() + PlaybackState(songs = emptyList())
+
+        for (size in sizes) {
+            for (state in states) {
+                val expected = render(size, state, fontScale = 1.5f).describe()
+                for (fontScale in listOf(1.8f, 2f)) {
+                    assertEquals("$size at $fontScale", expected, render(size, state, fontScale).describe())
+                }
+            }
+        }
+    }
+
+    /** The inner screen of a foldable gives it 92.3dp. */
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun lowSize_keepsTheStack_whenTheFontIsLargest() {
+        for (size in listOf(Size(181, 93), Size(279, 93), Size(378, 93))) {
+            for (fontScale in listOf(1.5f, 2f)) assertLayout("stack", size, fontScale, songName = "Typography Quay")
+        }
+    }
+
     /** What the launcher of Android 7 gives it in portrait, where Android 11 and older always take the stack. */
     @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
     @Test
@@ -311,10 +339,11 @@ class PlayerWidgetTest {
         expected: String,
         size: Size,
         fontScale: Float,
-        isPortrait: Boolean = size.height >= 100
+        isPortrait: Boolean = size.height >= 100,
+        songName: String = LongTitle
     ) {
         val name = "$size at $fontScale"
-        val widget = render(size, stateOf(song.copy(name = LongTitle)), fontScale, isPortrait = isPortrait)
+        val widget = render(size, stateOf(song.copy(name = songName)), fontScale, isPortrait = isPortrait)
         val density = app.resources.displayMetrics.density
         val title = widget.title.boundsIn(widget)
         val disc = widget.view(R.id.widget_disc).boundsIn(widget)
@@ -372,6 +401,13 @@ class PlayerWidgetTest {
         title.layout.draw(canvas)
 
         shown.sameAs(whole)
+    }
+
+    private fun View.describe(): String {
+        val layout = title.layout
+        val lines = (0 until layout.lineCount).map { layout.getLineVisibleEnd(it) to layout.getEllipsisCount(it) }
+        val views = (Buttons + R.id.widget_disc + R.id.widget_title).map { view(it) }
+        return "${title.textSize} $lines " + views.map { if (it.isShownInWidget()) it.boundsIn(this) else null }
     }
 
     private val View.title get() = findViewById<TextView>(R.id.widget_title)
