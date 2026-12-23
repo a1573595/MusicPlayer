@@ -30,6 +30,8 @@ The app reads your songs, with their titles, artists, lengths and the dates they
 
 You can change your answers at any time in the system settings.
 
+If you add the home screen widget, it shows the title of the current song. For this, the iOS app remembers that song and whether it is playing on your device. This record never leaves the device and is not part of backups.
+
 ### Songs you import on iOS
 
 Songs that you import are copied into the app's own folder on your device. The originals are not changed. You can delete the copies in the Files app, and removing the app deletes all of them. If you back up your device, for example to iCloud, the backup made by the system can include them.
@@ -73,6 +75,8 @@ app 會讀取您的歌曲，以及歌名、歌手、長度與加入日期，只�
 | iOS | 媒體資料庫（Apple Music） | 列出並播放「音樂」App 中存放在這台裝置上的歌曲。不允許時，只顯示您匯入的歌曲 |
 
 您隨時可以在系統設定中更改。
+
+如果您加入主畫面小工具，小工具會顯示目前歌曲的歌名。為此，iOS 版會在裝置上記住這首歌與是否正在播放；這份紀錄不會離開裝置，也不會放進備份。
 
 ### 您在 iOS 匯入的歌曲
 
