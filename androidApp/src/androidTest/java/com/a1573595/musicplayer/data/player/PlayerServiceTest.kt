@@ -1,7 +1,9 @@
 package com.a1573595.musicplayer.data.player
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+import android.app.ActivityManager
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
@@ -14,6 +16,7 @@ import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.WidgetCommand
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
@@ -23,6 +26,7 @@ import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +34,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class PlayerServiceTest {
@@ -156,6 +162,63 @@ class PlayerServiceTest {
         assertFalse(app.serviceWanted.value)
     }
 
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun notificationButtons_whileTheWidgetWaitsForTheSongs_doNotCancelIt() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+        val buttons = listOf(
+            PlayerService.NOTIFICATION_PREVIOUS,
+            PlayerService.NOTIFICATION_PLAY,
+            PlayerService.NOTIFICATION_NEXT
+        )
+
+        whileTheWidgetWaits(shown) {
+            for (button in buttons) {
+                tapInNotification(button)
+                assertTrue(button, app.serviceWanted.value)
+            }
+        }
+
+        waitUntilPlaying(shown)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun notificationCancel_whileTheWidgetWaitsForTheSongs_stopsTheService() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+
+        whileTheWidgetWaits(shown) {
+            tapInNotification(PlayerService.NOTIFICATION_CANCEL)
+            waitUntil("the service to stop") { serviceRecord().isEmpty() }
+        }
+
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertFalse(state.isPlaying)
+        assertEquals(null, notificationTitle())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun swipingTheAppAway_whileTheWidgetWaitsForTheSongs_doesNotCancelIt() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+
+        whileTheWidgetWaits(shown) {
+            swipeTheAppAway()
+            assertTrue(app.serviceWanted.value)
+        }
+
+        waitUntilPlaying(shown)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun swipingTheAppAway_whilePaused_stopsTheService() {
+        val (_, shown) = openThreeSongsAndForgetThem()
+        onMain { startFromWidget(WidgetCommand.Play, shown) }
+        waitUntilPlaying(shown)
+        onMain { app.player.pause() }
+
+        swipeTheAppAway()
+
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+    }
+
     @Test(timeout = 2 * TOAST_QUEUE_MILLIS)
     fun widgetPlay_whenEveryFileIsDeleted_showsOneMessage() {
         val songs = openThreeSongsAndForgetThem()
@@ -198,6 +261,40 @@ class PlayerServiceTest {
             .setAction(command.name)
             .putExtra(PlayerService.EXTRA_SHOWN_SONG_ID, shown.id)
         ContextCompat.startForegroundService(app, intent)
+    }
+
+    /** Holds the widget's Play back before it reads the songs, for as long as [action] takes. */
+    private fun whileTheWidgetWaits(shown: Song, action: () -> Unit) {
+        val commands = PlaybackCoordinator::class.java.getDeclaredField("widgetCommands")
+            .apply { isAccessible = true }
+            .get(app.player) as Mutex
+        assertTrue(commands.tryLock())
+
+        try {
+            onMain { startFromWidget(WidgetCommand.Play, shown) }
+            waitUntil("the service to run") { serviceRecord().contains("isForeground=true") }
+            action()
+        } finally {
+            onMain { commands.unlock() }
+        }
+    }
+
+    private fun tapInNotification(action: String) {
+        val received = CountDownLatch(1)
+        val last = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) = received.countDown()
+        }
+        app.sendOrderedBroadcast(Intent(action).setPackage(app.packageName), null, last, null, 0, null, null)
+
+        assertTrue("$action was not received", received.await(E2E_TEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+    }
+
+    private fun swipeTheAppAway() {
+        val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        manager.appTasks.forEach { it.finishAndRemoveTask() }
+
+        waitUntil("the app to close") { activity.isDestroyed }
+        SystemClock.sleep(SETTLE_MILLIS)
     }
 
     private fun insertSong(

@@ -45,14 +45,19 @@ class PlayerService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(p0: Context?, intent: Intent?) {
+            if (intent?.action == NOTIFICATION_CANCEL) {
+                player.pause()
+                app.serviceWanted.value = false
+                return
+            }
+
+            // Playing without songs stops this service, and with it the widget command that is reading them.
+            if (player.state.value.songs == null) return
+
             when (intent?.action) {
                 NOTIFICATION_PREVIOUS -> player.skipToPrevious()
                 NOTIFICATION_PLAY -> player.togglePlay()
                 NOTIFICATION_NEXT -> player.skipToNext()
-                NOTIFICATION_CANCEL -> {
-                    player.pause()
-                    app.serviceWanted.value = false
-                }
             }
         }
     }
@@ -78,7 +83,7 @@ class PlayerService : Service() {
     override fun onTaskRemoved(rootIntent: Intent) {
         super.onTaskRemoved(rootIntent)
 
-        if (!player.state.value.isPlaying) {
+        if (!player.state.value.isPlaying && runningWidgetCommands == 0) {
             app.serviceWanted.value = false
         }
     }
