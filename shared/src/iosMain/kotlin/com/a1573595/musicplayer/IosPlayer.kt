@@ -66,6 +66,11 @@ val player: PlaybackCoordinator by lazy {
     }
 }
 
+/** Calls [onChange] on the main thread, once at the start and then after each change of the player's state. */
+fun watchPlayer(onChange: () -> Unit) {
+    scope.launch { player.state.collect { onChange() } }
+}
+
 internal fun loadSongsForTheFirstTime() {
     scope.launch { loadSongsForTheFirstTime(player, songRepository) }
 }
