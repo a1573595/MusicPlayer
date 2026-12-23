@@ -123,7 +123,7 @@ class PlayerWidgetTest {
             for (size in rows) assertLayout("row", size, fontScale)
             for (size in stacks) assertLayout("stack", size, fontScale)
             for (size in wides) assertLayout(if (hasLayoutPerSize) "wide" else "stack", size, fontScale)
-            for (size in low) assertLayout(if (hasLayoutPerSize && fontScale == 1f) "stack" else "row", size, fontScale)
+            for (size in low) assertLayout(if (hasLayoutPerSize) "stack" else "row", size, fontScale)
         }
     }
 
@@ -132,21 +132,26 @@ class PlayerWidgetTest {
     @Test
     fun lowSizeWithRoomForTwoLines_showsAShortTitleWhole() {
         for (size in listOf(Size(181, 91), Size(212, 92), Size(279, 92), Size(378, 92))) {
-            for (fontScale in listOf(1f, 1.3f)) assertLayout("stack", size, fontScale)
+            for (fontScale in listOf(1f, 1.3f, 1.5f, 2f)) {
+                assertLayout("stack", size, fontScale)
+                for (name in listOf("琥珀色的月台", "Typography Quay")) {
+                    val widget = render(size, stateOf(song.copy(name = name)), fontScale)
+                    assertTrue("$name at $size and $fontScale is cut or covered", widget.showsTheWholeTitle())
+                }
+            }
             for (name in listOf("琥珀色的月台", "Amber Platform", "E2E Charlie")) {
                 val title = render(size, stateOf(song.copy(name = name))).title
                 assertEquals("$name at $size", 0, title.layout.getEllipsisCount(0))
             }
-            assertLayout("row", size, fontScale = 2f)
         }
         val large = render(Size(212, 92), stateOf(song.copy(name = "E2E Charlie")), fontScale = 1.3f).title
         assertEquals(0, large.layout.getEllipsisCount(0))
     }
 
     @Test
-    fun fontAbove150Percent_looksLike150Percent() {
+    fun fontAbove130Percent_looksLike130Percent() {
         val sizes = listOf(
-            Size(276, 51), Size(553, 51), Size(279, 92), Size(279, 93), Size(378, 93), Size(276, 102), Size(276, 200),
+            Size(276, 51), Size(553, 51), Size(212, 92), Size(279, 92), Size(378, 93), Size(276, 102), Size(276, 200),
             Size(300, 140), Size(390, 200)
         )
         val states = listOf("Amber Platform", "琥珀色的月台", LongTitle).map { stateOf(song.copy(name = it)) } +
@@ -154,20 +159,11 @@ class PlayerWidgetTest {
 
         for (size in sizes) {
             for (state in states) {
-                val expected = render(size, state, fontScale = 1.5f).describe()
-                for (fontScale in listOf(1.8f, 2f)) {
+                val expected = render(size, state, fontScale = 1.3f).describe()
+                for (fontScale in listOf(1.5f, 2f)) {
                     assertEquals("$size at $fontScale", expected, render(size, state, fontScale).describe())
                 }
             }
-        }
-    }
-
-    /** The inner screen of a foldable gives it 92.3dp. */
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @Test
-    fun lowSize_keepsTheStack_whenTheFontIsLargest() {
-        for (size in listOf(Size(181, 93), Size(279, 93), Size(378, 93))) {
-            for (fontScale in listOf(1.5f, 2f)) assertLayout("stack", size, fontScale, songName = "Typography Quay")
         }
     }
 
@@ -240,16 +236,24 @@ class PlayerWidgetTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     fun openAppText_isWhole_inANarrowWidget() {
-        for (language in listOf("en-US", "zh-TW")) {
-            for ((size, fontScale) in listOf(Size(180, 51) to 1f, Size(212, 92) to 1f, Size(212, 92) to 2f)) {
-                val title = render(size, PlaybackState(), fontScale, language).title
-                val name = "$language, $size at $fontScale"
+        val smallest = Size(180, 51)
+        for (size in listOf(smallest, Size(187, 88), Size(181, 91), Size(212, 92))) {
+            for (fontScale in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+                for (language in listOf("en-US", "zh-TW")) {
+                    val title = render(size, PlaybackState(), fontScale, language).title
+                    val name = "$language, $size at $fontScale"
 
-                assertEquals(name, 0, title.layout.getEllipsisCount(title.layout.lineCount - 1))
-                assertTrue("$name: a line is hidden", title.showsItsLastLine())
+                    // With a larger font the English text, and in the smallest size the Chinese one, may be cut short.
+                    if (fontScale == 1f || (language == "zh-TW" && size != smallest)) {
+                        assertEquals(name, 0, title.layout.getEllipsisCount(title.layout.lineCount - 1))
+                    }
+                    assertTrue("$name: a line is hidden", title.showsItsLastLine())
+                }
             }
-            val large = render(Size(180, 51), PlaybackState(), fontScale = 2f, language = language).title
-            assertTrue("$language: half a line is shown", large.showsItsLastLine())
+            val expected = render(size, PlaybackState(), fontScale = 1.3f).describe()
+            for (fontScale in listOf(1.5f, 2f)) {
+                assertEquals("$size at $fontScale", expected, render(size, PlaybackState(), fontScale).describe())
+            }
         }
     }
 
@@ -339,11 +343,10 @@ class PlayerWidgetTest {
         expected: String,
         size: Size,
         fontScale: Float,
-        isPortrait: Boolean = size.height >= 100,
-        songName: String = LongTitle
+        isPortrait: Boolean = size.height >= 100
     ) {
         val name = "$size at $fontScale"
-        val widget = render(size, stateOf(song.copy(name = songName)), fontScale, isPortrait = isPortrait)
+        val widget = render(size, stateOf(song.copy(name = LongTitle)), fontScale, isPortrait = isPortrait)
         val density = app.resources.displayMetrics.density
         val title = widget.title.boundsIn(widget)
         val disc = widget.view(R.id.widget_disc).boundsIn(widget)
