@@ -10,6 +10,18 @@ Everything runs on this computer against an emulator or a simulator. The app has
 - An emulator or simulator without other songs: the flows check both ends of the list.
 - The app installed. On Android use the release build, because shrinking can break what the debug build does.
 
+`assembleRelease` makes an unsigned APK, which Android refuses to install. Sign it with this computer's debug key, for local tests only: an APK signed this way cannot go to a store.
+
+```sh
+./gradlew :androidApp:assembleRelease
+tools="$ANDROID_HOME/build-tools/37.0.0"
+"$tools/zipalign" -P 16 -f 4 androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk /tmp/e2e-release.apk
+"$tools/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android /tmp/e2e-release.apk
+adb -s <serial> install -r /tmp/e2e-release.apk
+```
+
+Then the songs:
+
 ```sh
 .maestro/scripts/make-media.sh /tmp/e2e-media
 # Android
