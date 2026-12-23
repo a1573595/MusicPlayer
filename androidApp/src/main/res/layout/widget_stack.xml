@@ -26,7 +26,7 @@
             android:contentDescription="@null"
             android:maxWidth="84dp"
             android:maxHeight="84dp"
-            android:src="@drawable/ic_disc" />
+            android:src="@drawable/widget_disc" />
 
         <TextView
             android:id="@+id/widget_title"

@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Build
 import android.os.Parcel
@@ -141,6 +143,24 @@ class PlayerWidgetTest {
         assertTrue(render(Size(276, 51), stateOf(song)).view(R.id.widget_disc).isShownInWidget())
         if (hasLayoutPerSize) {
             assertFalse(render(Size(180, 51), stateOf(song)).view(R.id.widget_disc).isShownInWidget())
+        }
+    }
+
+    /** The mockup leaves the label plain and turns the shine 20 degrees, unlike the disc of the notification. */
+    @Test
+    fun disc_isTheOneOfTheMockup_inEveryLayout() {
+        for (size in listOf(Size(276, 51), Size(276, 102), Size(390, 200))) {
+            val disc = render(size, stateOf(song)).view(R.id.widget_disc)
+            val bitmap = Bitmap.createBitmap(disc.width, disc.height, Bitmap.Config.ARGB_8888)
+            onMain { disc.draw(Canvas(bitmap)) }
+            val scale = minOf(disc.width, disc.height) / 100.0
+            fun color(x: Double, y: Double) = bitmap.getPixel(
+                (disc.width / 2 + (x - 50) * scale).toInt(),
+                (disc.height / 2 + (y - 50) * scale).toInt()
+            )
+
+            assertEquals("$size: the label", app.getColor(R.color.colorAmber), color(50.0, 62.5))
+            assertNotEquals("$size: the shine", color(35.2, 9.3), color(64.8, 9.3))
         }
     }
 
