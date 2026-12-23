@@ -85,6 +85,7 @@ These have no identifier of ours: the edge where a system gesture starts, the lo
 ## Good to know
 
 - On Android 7, `permissions: {all: allow}` grants nothing; `medialibrary: allow` does.
+- `theme_and_orientation` only applies to Android 10 and later: Android 7 has no system dark mode, so the flow fails there.
 - Maestro cannot see the app in an iPad window smaller than the screen. XCUITest can.
 - "Device … is not connected" at the start of a run means that no step ran. It happens when several emulators run at once.
 - `AudioHardening background playback would be muted` in logcat right after a force stop is normal. Anywhere else it is a defect.
