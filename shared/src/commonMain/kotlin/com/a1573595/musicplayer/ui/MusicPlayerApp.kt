@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -114,19 +115,20 @@ fun MusicPlayerApp(
         BoxWithConstraints(Modifier.fillMaxSize().grooveBackground().then(remember { stateReadingModifier() })) {
             val insets = WindowInsets.screenInsets
             val verticalInsets = insets.only(WindowInsetsSides.Vertical).asPaddingValues()
-            // Not maxHeight: after a change of the split, the first Android 15 lets the keyboard shrink the content.
-            val window = LocalWindowInfo.current.containerDpSize
+            // After a change of the split, the keyboard shrinks the content on the first Android 15, and Android 13
+            // can leave the window's size as it was. The greater height is right on both.
+            val height = max(maxHeight, LocalWindowInfo.current.containerDpSize.height)
             val layout = WindowLayout(
-                size = DpSize(maxWidth, window.height),
-                playerHeight = window.height - verticalInsets.calculateTopPadding() - verticalInsets.calculateBottomPadding(),
+                size = DpSize(maxWidth, height),
+                playerHeight = height - verticalInsets.calculateTopPadding() - verticalInsets.calculateBottomPadding(),
                 fold = fold
             )
             val isPlayerAlone = showPlayer && !layout.isSideBySide
             LaunchedEffect(isPlayerAlone) { onStatusBarHidden(isPlayerAlone) }
 
-            // Closes the keyboard. Opening it does not come here, because it leaves the window's size as it is.
+            // Closes the keyboard. Opening it does not come here, because it changes neither the width nor this height.
             val focusManager = LocalFocusManager.current
-            LaunchedEffect(window, fold) { focusManager.clearFocus() }
+            LaunchedEffect(maxWidth, height, fold) { focusManager.clearFocus() }
 
             val songList = @Composable { listInsets: WindowInsets, bottomBar: @Composable () -> Unit ->
                 SongListScreen(

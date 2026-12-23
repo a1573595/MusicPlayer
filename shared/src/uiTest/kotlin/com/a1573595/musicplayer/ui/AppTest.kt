@@ -47,12 +47,14 @@ internal const val WindowTag = "test_window"
 
 /**
  * A window that can change while the test runs, up to the size of [room]. [keyboard] is the height that a keyboard
- * takes from the content, which leaves the window's size as it is.
+ * takes from the content, which leaves the window's size as it is. [oldSize] is what the system still reports when it
+ * does not tell the app about a change.
  */
 internal class TestWindow(size: DpSize, fold: Fold? = null, val room: DpSize = size) {
     var size by mutableStateOf(size)
     var fold by mutableStateOf(fold)
     var keyboard by mutableStateOf(0.dp)
+    var oldSize by mutableStateOf<DpSize?>(null)
 }
 
 /**
@@ -114,7 +116,7 @@ internal fun Window(
     val deviceWindow = LocalWindowInfo.current
     val windowInfo = remember(deviceWindow, window) {
         object : WindowInfo by deviceWindow {
-            override val containerDpSize get() = window.size
+            override val containerDpSize get() = window.oldSize ?: window.size
         }
     }
 

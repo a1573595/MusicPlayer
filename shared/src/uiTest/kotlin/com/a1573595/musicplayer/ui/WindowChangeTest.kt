@@ -126,6 +126,22 @@ class WindowChangeTest {
     }
 
     @Test
+    fun windowThatGrowsWithoutANotice_becomesSideBySide_andClosesTheKeyboard() = changeTest(TestPlayer(testSongs(30))) {
+        resize(DpSize(700.dp, 430.dp))
+        runOnUiThread { window.oldSize = window.size }
+
+        for (height in listOf(630.dp, 700.dp)) {
+            node(TestTags.SearchInput).performTextReplacement("song")
+            mainClock.advanceTimeBy(1_000)
+            node(TestTags.SearchInput).assertIsFocused()
+
+            resize(DpSize(700.dp, height))
+            assertSideBySide()
+            node(TestTags.SearchInput).assertIsNotFocused().assertTextContains("song")
+        }
+    }
+
+    @Test
     fun searchBar_stillHidesOnScroll()=changeTest(TestPlayer(testSongs(60))) {
         for (size in listOf(Wide, Narrow, Wide)) {
             resize(size)
