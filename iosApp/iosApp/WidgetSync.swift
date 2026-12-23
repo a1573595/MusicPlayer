@@ -42,6 +42,10 @@ extension WidgetState {
     /// Nil while no songs are read, which must not replace what the widget shows.
     init?(_ player: PlaybackState) {
         guard player.songs != nil else { return nil }
-        self.init(title: player.currentSong?.name, songId: player.currentSong?.id, isPlaying: player.isPlaying)
+        self.init(
+            title: player.currentSong.map { SystemTextKt.toSystemText($0.name) },
+            songId: player.currentSong?.id,
+            isPlaying: player.isPlaying
+        )
     }
 }

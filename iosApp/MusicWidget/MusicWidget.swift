@@ -5,30 +5,35 @@ import WidgetKit
 struct MusicWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MusicWidget", provider: StateProvider()) { entry in
-            MusicWidgetView(state: entry.state)
+            MusicWidgetView(state: entry.state, isWide: entry.isWide)
         }
         .configurationDisplayName("MusicPlayer")
         .description("Control music playback.")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 }
 
 private struct StateEntry: TimelineEntry {
     let date = Date.now
-    var state: WidgetState?
+    let state: WidgetState?
+    let isWide: Bool
 }
 
 private struct StateProvider: TimelineProvider {
     func placeholder(in context: Context) -> StateEntry {
-        StateEntry()
+        entry(in: context)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StateEntry) -> Void) {
-        completion(StateEntry(state: WidgetState.read()))
+        completion(entry(in: context))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StateEntry>) -> Void) {
-        completion(Timeline(entries: [StateEntry(state: WidgetState.read())], policy: .never))
+        completion(Timeline(entries: [entry(in: context)], policy: .never))
+    }
+
+    private func entry(in context: Context) -> StateEntry {
+        StateEntry(state: WidgetState.read(), isWide: context.family == .systemMedium)
     }
 }

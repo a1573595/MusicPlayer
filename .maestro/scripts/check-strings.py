@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that every text exists in both languages.
 
-Usage: check-strings.py [shared] [android] [ios]   (default: all three)
+Usage: check-strings.py [shared] [android] [ios] [widget]   (default: all four)
 """
 import re
 import sys
@@ -61,6 +61,9 @@ CHECKS = {
     ),
     "ios": lambda: compare(
         "iosApp/iosApp", ios_strings, "InfoPlist.strings", "en.lproj", "zh-Hant.lproj", "zh-Hans.lproj"
+    ),
+    "widget": lambda: compare(
+        "iosApp/MusicWidget", ios_strings, "Localizable.strings", "en.lproj", "zh-Hant.lproj", "zh-Hans.lproj"
     ),
 }
 
