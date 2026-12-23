@@ -2,6 +2,7 @@ package com.a1573595.musicplayer.ui.playsong
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -16,8 +18,10 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
@@ -38,6 +42,7 @@ import com.a1573595.musicplayer.resources.random_on
 import com.a1573595.musicplayer.resources.repeat
 import com.a1573595.musicplayer.resources.repeat_off
 import com.a1573595.musicplayer.resources.repeat_on
+import com.a1573595.musicplayer.testSong
 import com.a1573595.musicplayer.testSongs
 import com.a1573595.musicplayer.ui.PhoneLandscape
 import com.a1573595.musicplayer.ui.PhonePortrait
@@ -249,6 +254,39 @@ class PlaySongScreenTest {
 
         assertEquals(30, test.engine.progress)
         assertTrue(test.isPlaying)
+    }
+
+    @Test
+    fun seekBar_isOneStopForAScreenReader_thatSaysItsNameAndTheShownTime() = appTest { test ->
+        test.engine.progress = 7
+        openPlayer()
+
+        onNodeWithTag(TestTags.SeekBar, useUnmergedTree = true)
+            .assertDescription(Res.string.playback_position)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "00:07"))
+            .onChildren().assertCountEquals(0)
+    }
+
+    @Test
+    fun seekBar_movesForAScreenReader_byAPartOfTheSong_andAtLeastASecond() {
+        val songs = listOf(61 to 19, 5 to 4)
+        appTest(TestPlayer(songs.map { (seconds) -> testSong(seconds).copy(duration = seconds * 1_000L) })) { test ->
+            openPlayer()
+            mainClock.autoAdvance = false
+
+            for ((seconds, steps) in songs) {
+                val seekBar = onNodeWithTag(TestTags.SeekBar)
+                val range = seekBar.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+                assertEquals(0f..seconds.toFloat(), range.range)
+                assertEquals(steps, range.steps)
+
+                seekBar.performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+                mainClock.advanceTimeBy(100)
+                assertEquals(3, test.engine.progress)
+                onNodeWithTag(TestTags.TrackProgress).assertTextEquals("00:03")
+                press(TestTags.NextButton)
+            }
+        }
     }
 
     @Test

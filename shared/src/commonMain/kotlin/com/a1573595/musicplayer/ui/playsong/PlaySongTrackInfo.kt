@@ -1,6 +1,5 @@
 package com.a1573595.musicplayer.ui.playsong
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -28,8 +26,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.common.format.TimeFormatter
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
@@ -127,13 +128,16 @@ private fun SeekBar(
     val accent = MaterialTheme.colorScheme.primary
     val slider = remember(max) { SliderState(trackRange = 0f..max.coerceAtLeast(1).toFloat()) }
     slider.value = progress.toFloat()
+    // For screen readers: up to 20 moves of at least a second. Without steps, iOS moves to the end at once.
+    val steps = (max - 1).coerceIn(1, 19)
 
     Slider(
         state = slider,
         onValueChange = { onDrag(it.toInt()) },
         onValueChangeFinished = onDragEnd,
         enabled = enabled,
-        thumb = { Box(Modifier.size(18.dp).background(accent, CircleShape)) },
+        // Drawn, because background() adds semantics, which makes the name a stop of its own in TalkBack.
+        thumb = { Box(Modifier.size(18.dp).drawBehind { drawCircle(accent) }) },
         track = {
             Box(
                 Modifier.fillMaxWidth().drawBehind {
@@ -145,7 +149,11 @@ private fun SeekBar(
             )
         },
         modifier = Modifier
-            .semantics { contentDescription = description }
+            .semantics {
+                contentDescription = description
+                stateDescription = TimeFormatter.timeMillisToTime(progress * 1000L)
+                progressBarRangeInfo = ProgressBarRangeInfo(progress.toFloat(), slider.trackRange, steps)
+            }
             .testTag(TestTags.SeekBar)
     )
 }
