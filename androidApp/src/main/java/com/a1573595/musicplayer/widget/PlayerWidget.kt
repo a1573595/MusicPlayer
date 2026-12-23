@@ -101,13 +101,13 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
             put(SizeF(180f, maxOf(RowMinHeight, TwoLines * inDp(16f))), row(isNarrow = true, titleLines = 2))
         }
 
-        // The narrow row has no room for the title, so the narrow stack takes over as soon as one line fits.
-        put(SizeF(180f, minOf(StackMinHeight, StackChrome + OneLine * inDp(16f))), stack(titleLines = 1))
-        put(SizeF(270f, StackMinHeight), stack(titleLines = 1))
+        // A row leaves little room for the title, so the stack takes over as soon as one line fits.
+        val low = minOf(StackMinHeight, StackChrome + OneLine * inDp(16f))
         val tall = StackChrome + TwoLines * inDp(16f)
-        // A taller one would be closer than the wide layout in a widget that is wide enough for that.
-        if (tall <= WideMinHeight) {
-            for (width in listOf(180f, 270f)) put(SizeF(width, tall), stack(titleLines = 2))
+        for (width in listOf(180f, 270f)) {
+            put(SizeF(width, low), stack(titleLines = 1))
+            // A taller one would be closer than the wide layout in a widget that is wide enough for that.
+            if (tall <= WideMinHeight) put(SizeF(width, tall), stack(titleLines = 2))
         }
 
         put(SizeF(300f, WideMinHeight), wide(titleLines = 1))

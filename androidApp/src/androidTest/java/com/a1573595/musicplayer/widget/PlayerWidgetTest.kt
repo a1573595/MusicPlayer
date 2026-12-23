@@ -112,30 +112,35 @@ class PlayerWidgetTest {
 
     @Test
     fun everySize_keepsTheButtonsWholeAndTheTitleVisible() {
-        val rows = listOf(Size(276, 51), Size(378, 91), Size(553, 51)) +
+        val rows = listOf(Size(276, 51), Size(318, 59), Size(341, 64), Size(553, 51)) +
             if (hasLayoutPerSize) listOf(Size(180, 51)) else emptyList()
-        val stacks = listOf(Size(180, 102), Size(203, 102), Size(276, 102), Size(276, 200))
+        val stacks =
+            listOf(Size(180, 102), Size(203, 102), Size(276, 102), Size(406, 107), Size(672, 108), Size(276, 200))
         val wides = listOf(Size(300, 140), Size(310, 200), Size(390, 200))
+        val low = listOf(Size(279, 92), Size(378, 91), Size(378, 92))
 
         for (fontScale in listOf(1f, 2f)) {
             for (size in rows) assertLayout("row", size, fontScale)
             for (size in stacks) assertLayout("stack", size, fontScale)
             for (size in wides) assertLayout(if (hasLayoutPerSize) "wide" else "stack", size, fontScale)
+            for (size in low) assertLayout(if (hasLayoutPerSize && fontScale == 1f) "stack" else "row", size, fontScale)
         }
     }
 
-    /** What the Pixel launcher gives it in landscape. */
+    /** What the Pixel launcher gives it in landscape, and on the inner screen of a foldable. */
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
-    fun narrowSizeWithRoomForTwoLines_showsAShortTitleWhole() {
-        val size = Size(212, 92)
-
-        for (fontScale in listOf(1f, 1.3f)) {
-            assertLayout("stack", size, fontScale)
-            val title = render(size, stateOf(song.copy(name = "E2E Charlie")), fontScale).title
-            assertEquals("at $fontScale", 0, title.layout.getEllipsisCount(0))
+    fun lowSizeWithRoomForTwoLines_showsAShortTitleWhole() {
+        for (size in listOf(Size(181, 91), Size(212, 92), Size(279, 92), Size(378, 92))) {
+            for (fontScale in listOf(1f, 1.3f)) assertLayout("stack", size, fontScale)
+            for (name in listOf("琥珀色的月台", "Amber Platform", "E2E Charlie")) {
+                val title = render(size, stateOf(song.copy(name = name))).title
+                assertEquals("$name at $size", 0, title.layout.getEllipsisCount(0))
+            }
+            assertLayout("row", size, fontScale = 2f)
         }
-        assertLayout("row", size, fontScale = 2f)
+        val large = render(Size(212, 92), stateOf(song.copy(name = "E2E Charlie")), fontScale = 1.3f).title
+        assertEquals(0, large.layout.getEllipsisCount(0))
     }
 
     @Test
