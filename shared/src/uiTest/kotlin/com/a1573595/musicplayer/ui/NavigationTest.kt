@@ -159,16 +159,41 @@ class NavigationTest {
         assertCount(1, TestTags.EmptyMessage)
     }
 
+    @Test
+    fun restoredList_keepsItsPlace_withoutASearch() = restoredAppTest(
+        songs = testSongs(60),
+        player = TestPlayer(testSongs(60)),
+        leave = {
+            node(TestTags.SongList).performScrollToIndex(39)
+            node(TestTags.songItem("Song 40")).assertIsDisplayed()
+        }
+    ) {
+        node(TestTags.songItem("Song 40")).assertIsDisplayed()
+    }
+
     private fun ComposeUiTest.doubleTap(position: Offset) {
         onRoot().performTouchInput { click(position) }
         mainClock.advanceTimeBy(60)
         onRoot().performTouchInput { click(position) }
     }
 
-    /** Leaves the app on the player, then starts it again with a new player that has loaded nothing yet. */
-    private fun restoredPlayerTest(songs: List<Song>, check: ComposeUiTest.() -> Unit) = runComposeUiTest {
+    private fun restoredPlayerTest(songs: List<Song>, check: ComposeUiTest.() -> Unit) = restoredAppTest(
+        songs = songs,
+        leave = { openPlayer() },
+        beforeLoading = { assertCount(1, TestTags.BackButton) },
+        check = check
+    )
+
+    /** Leaves the app, then starts it again with a new player that has loaded nothing yet. */
+    private fun restoredAppTest(
+        songs: List<Song>,
+        player: TestPlayer = TestPlayer(),
+        leave: ComposeUiTest.() -> Unit,
+        beforeLoading: ComposeUiTest.() -> Unit = {},
+        check: ComposeUiTest.() -> Unit
+    ) = runComposeUiTest {
         var registry by mutableStateOf(SaveableStateRegistry(null) { true })
-        var test by mutableStateOf<TestPlayer?>(TestPlayer())
+        var test by mutableStateOf<TestPlayer?>(player)
         setContent {
             test?.let {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
@@ -176,7 +201,7 @@ class NavigationTest {
                 }
             }
         }
-        openPlayer()
+        leave()
 
         runOnUiThread {
             registry = SaveableStateRegistry(registry.performSave()) { true }
@@ -188,7 +213,7 @@ class NavigationTest {
         val restarted = TestPlayer(songs = null)
         runOnUiThread { test = restarted }
         waitForIdle()
-        assertCount(1, TestTags.BackButton)
+        beforeLoading()
 
         runOnUiThread { restarted.reload(songs) }
         waitForIdle()
