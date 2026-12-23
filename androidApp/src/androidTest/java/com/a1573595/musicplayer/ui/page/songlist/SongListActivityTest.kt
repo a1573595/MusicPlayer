@@ -29,6 +29,7 @@ import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitForActivity
 import com.a1573595.musicplayer.waitUntil
@@ -55,6 +56,7 @@ private const val PlayerTitle = "play_song_track_title_text"
 private const val RepeatOff = "play_song_repeat_button.off"
 private const val RepeatOn = "play_song_repeat_button.on"
 
+/** Run it before Android 9 and on 13 or later: Android hands out the focus and the Back key differently there. */
 @RunWith(AndroidJUnit4::class)
 class SongListActivityTest {
     @get:Rule
@@ -314,12 +316,27 @@ class SongListActivityTest {
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_closes_whenTheActivityIsRecreatedAfterKeys() {
+        insertSong("Song")
+        instrumentation.setInTouchMode(false)
+        open()
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_TAB))
+        waitForKeyboard()
+
+        recreate()
+        waitForNode(MiniPlayer)
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun hardwareKeys_openTheKeyboardOnlyInTheSearch() {
         val song = insertSong("Song")
         instrumentation.setInTouchMode(false)
         open()
         assertFalse(activity.window.decorView.isInTouchMode)
         assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused()
 
         assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_TAB))
         waitForKeyboard()
@@ -365,6 +382,82 @@ class SongListActivityTest {
             listOf(item(song), MiniPlayer),
             List(2) { focusAfter(KeyEvent.KEYCODE_DPAD_DOWN) }
         )
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun hardwareArrows_findTheSearch_whenNoControlHasTheFocus() {
+        val song = insertSong("Song")
+        instrumentation.setInTouchMode(false)
+        open()
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_DPAD_DOWN))
+
+        press(KeyEvent.KEYCODE_ENTER)
+        assertKeyboardStaysClosed()
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_DPAD_DOWN))
+
+        moveTo(item(song))
+        press(KeyEvent.KEYCODE_ENTER)
+        waitUntil("$song to play") { state.currentSong?.name == song && state.isPlaying }
+        assertEquals(SearchInput, focusAfter(KeyEvent.KEYCODE_DPAD_DOWN))
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun hardwareEnter_closesTheKeyboard_rightAfterATouch() {
+        insertSong("Song")
+        open()
+        node(SearchInput).performClick()
+        waitForKeyboard()
+
+        press(KeyEvent.KEYCODE_ENTER)
+
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun keyboard_staysClosed_whenKeysWereUsedInAnotherApp() {
+        val song = insertSong("Song")
+        open()
+        tapSong(song)
+
+        instrumentation.shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME")
+        waitUntil("the app to be left") { !activity.hasWindowFocus() }
+        instrumentation.setInTouchMode(false)
+        instrumentation.shell(
+            "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+                activity.componentName.flattenToString()
+        )
+        waitUntil("the app to be back") { activity.hasWindowFocus() }
+
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsNotFocused()
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun systemBack_withTheSearchFocused_leavesTheAppOnTheSecondPress() {
+        insertSong("Song")
+        open()
+        node(SearchInput).performClick()
+        waitForKeyboard()
+        pressBack()
+        assertKeyboardStaysClosed()
+        node(SearchInput).assertIsFocused()
+
+        pressBack()
+        pressBack()
+        waitUntil("the activity to finish") { activity.isFinishing }
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun systemBack_withAPlayerButtonFocused_returnsToTheList() {
+        insertSong("Song")
+        open()
+        openPlayer()
+        focusAfter(KeyEvent.KEYCODE_TAB)
+
+        pressBack()
+        advance(1_500)
+        assertOnList()
     }
 
     /** Takes the pages that would open in the browser. */

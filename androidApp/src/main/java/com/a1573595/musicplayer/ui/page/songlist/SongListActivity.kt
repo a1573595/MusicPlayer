@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -18,21 +19,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusTarget
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
@@ -72,7 +63,6 @@ class SongListActivity : ComponentActivity() {
     private var homeRequests by mutableIntStateOf(0)
     private var isNewlyOpened = false
     private var exitDeadline = 0L
-    private var isMovedByKey = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,22 +71,7 @@ class SongListActivity : ComponentActivity() {
         enableEdgeToEdge()
         onBackPressedDispatcher.addCallback { exitOnSecondPress() }
         setContent {
-            val inputModeManager = LocalInputModeManager.current
-            val isInTouchMode = inputModeManager.inputMode == InputMode.Touch
-            // The app does not see the key that ends touch mode, so this is true before it comes.
-            LaunchedEffect(isInTouchMode) { isMovedByKey = isInTouchMode }
-            Box(
-                Modifier
-                    .semantics { testTagsAsResourceId = true }
-                    .onPreviewKeyEvent {
-                        isMovedByKey = isInTouchMode || it.key == Key.Tab && it.type == KeyEventType.KeyDown
-                        false
-                    }
-                    // Android gives the focus to the first thing that takes it: always before Android 9, and
-                    // after key input since. That must not be the search field, which opens the keyboard.
-                    .focusProperties { canFocus = inputModeManager.inputMode == InputMode.Touch || !isMovedByKey }
-                    .focusTarget()
-            ) {
+            Box(Modifier.semantics { testTagsAsResourceId = true }) {
                 MusicPlayerApp(
                     player = player,
                     onOpenUrl = ::openInBrowser,
@@ -123,6 +98,8 @@ class SongListActivity : ComponentActivity() {
                 }
             }
         }
+
+        findViewById<ViewGroup>(android.R.id.content).addView(DefaultFocusView(this), 0, ViewGroup.LayoutParams(1, 1))
 
         if (hasPermission(audioPermission)) {
             requestNotificationPermissionIfNeeded()
