@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.a1573595.musicplayer.ui.songlist.BottomMiniPlayer
 import com.a1573595.musicplayer.ui.songlist.SongListScreen
 import com.a1573595.musicplayer.ui.songlist.rememberListEntrance
 import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
+import kotlinx.coroutines.flow.drop
 
 internal const val ProjectUrl = "https://github.com/a1573595/MusicPlayer"
 internal const val PrivacyPolicyUrl = "$ProjectUrl/blob/master/PRIVACY.md"
@@ -90,6 +92,12 @@ fun MusicPlayerApp(
     val keyword = query.text.toString()
     val filteredSongs = remember(state.songs, keyword) { filterSongs(state.songs.orEmpty(), keyword) }
     val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        // Without the first value, so that a restored list keeps its place.
+        snapshotFlow { query.text.isEmpty() }.drop(1).collect { isEmpty ->
+            if (isEmpty) listState.requestScrollToItem(0)
+        }
+    }
     val entrance = rememberListEntrance(hasSongs = !state.songs.isNullOrEmpty())
     val discAngle = rememberDiscAngle(isTurning = state.isPlaying)
 

@@ -41,14 +41,19 @@ class WindowChangeTest {
     private val back = DirectNavigationEventInput()
 
     @Test
-    fun list_keepsItsPlaceAndTheSearchText() = changeTest(TestPlayer(testSongs(60))) {
-        node(TestTags.SearchInput).performTextInput("song")
+    fun list_keepsItsPlaceAndTheSearchText() = keepsThePlace(search = "song")
+
+    @Test
+    fun list_keepsItsPlace_withoutASearch() = keepsThePlace(search = "")
+
+    private fun keepsThePlace(search: String) = changeTest(TestPlayer(testSongs(60))) {
+        node(TestTags.SearchInput).performTextInput(search)
         node(TestTags.SongList).performScrollToIndex(39)
 
         for (size in listOf(Wide, Narrow)) {
             resize(size)
             node(TestTags.songItem("Song 40")).assertIsDisplayed()
-            node(TestTags.SearchInput).assertTextContains("song")
+            node(TestTags.SearchInput).assertTextContains(search)
         }
         assertOnList()
     }

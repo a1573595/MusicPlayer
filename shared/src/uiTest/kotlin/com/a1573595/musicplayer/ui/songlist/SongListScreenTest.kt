@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.a1573595.musicplayer.TestPlayer
 import com.a1573595.musicplayer.resources.Res
@@ -28,6 +30,7 @@ import com.a1573595.musicplayer.resources.privacy_policy
 import com.a1573595.musicplayer.resources.search_song
 import com.a1573595.musicplayer.testSong
 import com.a1573595.musicplayer.testSongs
+import com.a1573595.musicplayer.ui.PhonePortrait
 import com.a1573595.musicplayer.ui.TestTags
 import com.a1573595.musicplayer.ui.appTest
 import com.a1573595.musicplayer.ui.assertCount
@@ -187,7 +190,35 @@ class SongListScreenTest {
     }
 
     @Test
-    fun searchKeyAndSongTap_takeTheFocusFromTheSearch() = appTest {
+    fun clearedSearch_returnsToTheTopOfTheList() {
+        for (size in listOf(PhonePortrait, DpSize(700.dp, 900.dp))) {
+            appTest(TestPlayer(testSongs(50)), size) {
+                val top = bounds(TestTags.songItem("Song 1"))
+
+                for (search in listOf("song 30", "song", "zzz")) {
+                    node(TestTags.SearchInput).performTextReplacement(search)
+                    if (search == "song") node(TestTags.SongList).performScrollToIndex(30)
+                    waitForIdle()
+
+                    node(TestTags.SearchInput).performTextReplacement("")
+                    waitForIdle()
+                    assertCount(1, TestTags.songItem("Song 1"))
+                    assertEquals(top, bounds(TestTags.songItem("Song 1")), "$size $search")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun shorterSearch_keepsTheSongInView() = appTest(TestPlayer(testSongs(50))) {
+        node(TestTags.SearchInput).performTextReplacement("song 30")
+        node(TestTags.SearchInput).performTextReplacement("song")
+
+        node(TestTags.songItem("Song 30")).assertIsDisplayed()
+    }
+
+    @Test
+    fun searchKeyAndSongTap_takeTheFocusFromTheSearch()= appTest {
         node(TestTags.SearchInput).performTextInput("song")
         node(TestTags.SearchInput).assertIsFocused().performImeAction()
         node(TestTags.SearchInput).assertIsNotFocused().performClick()
