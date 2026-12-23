@@ -1,49 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:background="@drawable/widget_background">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:padding="8dp">
 
-        <!-- The end margin keeps 100dp for the title, whose start margin takes it back. -->
-        <ImageView
-            android:id="@+id/widget_disc"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="110dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="@null"
-            android:maxWidth="84dp"
-            android:maxHeight="84dp"
-            android:src="@drawable/widget_disc" />
-
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="-100dp"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="2"
-            android:text="@string/widget_open_app"
-            android:textColor="@color/colorText"
-            android:textSize="16sp" />
+            android:clipToPadding="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <!-- The end margin keeps 100dp for the title, whose start margin takes it back. -->
+            <ImageView
+                android:id="@+id/widget_disc"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="110dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:maxWidth="84dp"
+                android:maxHeight="84dp"
+                android:src="@drawable/widget_disc" />
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-100dp"
+                android:layout_marginTop="@dimen/widget_stack_title_margin"
+                android:layout_marginBottom="@dimen/widget_stack_title_margin"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:text="@string/widget_open_app"
+                android:textColor="@color/colorText"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_buttons_space"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <include
-        layout="@layout/widget_buttons"
-        android:visibility="gone" />
-</LinearLayout>
+    <!-- In a widget lower than the margins and the buttons together, the bottom margin is what gives way. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom">
+
+        <include
+            layout="@layout/widget_buttons"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="@dimen/widget_stack_buttons_margin"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

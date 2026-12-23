@@ -143,6 +143,21 @@ class PlayerWidgetTest {
         assertEquals(0, large.layout.getEllipsisCount(0))
     }
 
+    /** What the launcher of Android 7 gives it in portrait, where Android 11 and older always take the stack. */
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
+    @Test
+    fun lowStack_showsATitleOfOneLineWhole() {
+        for (fontScale in listOf(1f, 1.3f)) {
+            for (size in listOf(Size(225, 80), Size(306, 80), Size(306, 177))) {
+                assertLayout("stack", size, fontScale, isPortrait = true)
+                for (name in listOf("Hangouts Message", "Typography Quay", "琥珀色的月台")) {
+                    val widget = render(size, stateOf(song.copy(name = name)), fontScale, isPortrait = true)
+                    assertTrue("$name at $size and $fontScale is cut or covered", widget.showsTheWholeTitle())
+                }
+            }
+        }
+    }
+
     @Test
     fun row_hidesTheDisc_onlyWhenItIsNarrow() {
         assertTrue(render(Size(276, 51), stateOf(song)).view(R.id.widget_disc).isShownInWidget())
@@ -292,9 +307,14 @@ class PlayerWidgetTest {
         assertEquals(language, unread, widget(PlaybackState()).title.text.toString())
     }
 
-    private fun assertLayout(expected: String, size: Size, fontScale: Float) {
+    private fun assertLayout(
+        expected: String,
+        size: Size,
+        fontScale: Float,
+        isPortrait: Boolean = size.height >= 100
+    ) {
         val name = "$size at $fontScale"
-        val widget = render(size, stateOf(song.copy(name = LongTitle)), fontScale)
+        val widget = render(size, stateOf(song.copy(name = LongTitle)), fontScale, isPortrait = isPortrait)
         val density = app.resources.displayMetrics.density
         val title = widget.title.boundsIn(widget)
         val disc = widget.view(R.id.widget_disc).boundsIn(widget)
@@ -334,6 +354,26 @@ class PlayerWidgetTest {
         return layout.getLineBaseline(line) + ink.bottom <= height
     }
 
+    /** Compares the widget with one whose title is drawn last and without any clipping. */
+    private fun View.showsTheWholeTitle(): Boolean = onMain {
+        val shown = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        draw(Canvas(shown))
+
+        val whole = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(whole)
+        val bounds = title.boundsIn(this)
+        title.visibility = View.INVISIBLE
+        draw(canvas)
+        title.visibility = View.VISIBLE
+        canvas.translate(
+            (bounds.left + title.totalPaddingLeft).toFloat(),
+            (bounds.top + title.totalPaddingTop).toFloat()
+        )
+        title.layout.draw(canvas)
+
+        shown.sameAs(whole)
+    }
+
     private val View.title get() = findViewById<TextView>(R.id.widget_title)
 
     private fun View.view(id: Int): View = findViewById(id)
@@ -354,17 +394,23 @@ class PlayerWidgetTest {
         size: Size,
         state: PlaybackState,
         fontScale: Float = 1f,
-        language: String = "en-US"
-    ) = render(size, PlayerWidget.createViews(localized(language, fontScale), state), fontScale)
+        language: String = "en-US",
+        isPortrait: Boolean = size.height >= 100
+    ) = render(size, PlayerWidget.createViews(localized(language, fontScale), state), fontScale, isPortrait)
 
     /** Draws it the way the launcher does, which has its own language and lets Android choose the layout. */
-    private fun render(size: Size, views: RemoteViews, fontScale: Float = 1f): View = onMain {
+    private fun render(
+        size: Size,
+        views: RemoteViews,
+        fontScale: Float = 1f,
+        isPortrait: Boolean = size.height >= 100
+    ): View = onMain {
         val launcher = app.createConfigurationContext(
             Configuration(app.resources.configuration).apply {
                 setLocale(Locale.forLanguageTag("fr-FR"))
                 this.fontScale = fontScale
                 orientation =
-                    if (size.height < 100) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+                    if (isPortrait) Configuration.ORIENTATION_PORTRAIT else Configuration.ORIENTATION_LANDSCAPE
             }
         )
         val widget: ViewGroup = if (hasLayoutPerSize) {

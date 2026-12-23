@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From here on the stack is only used where a line fits. -->
+    <dimen name="widget_stack_title_margin">0dp</dimen>
+    <dimen name="widget_stack_buttons_margin">0dp</dimen>
+</resources>

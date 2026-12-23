@@ -136,7 +136,10 @@ private class WidgetLayouts(private val context: Context, private val state: Pla
     private fun layout(layout: Int, titleLines: Int) = RemoteViews(context.packageName, layout).apply {
         setTextViewText(R.id.widget_title, title)
         setInt(R.id.widget_title, "setMaxLines", titleLines)
-        setViewVisibility(R.id.widget_buttons, if (song == null) View.GONE else View.VISIBLE)
+        val buttons = if (song == null) View.GONE else View.VISIBLE
+        setViewVisibility(R.id.widget_buttons, buttons)
+        // Only the stack has it; Android skips an id that is not in the layout.
+        setViewVisibility(R.id.widget_buttons_space, buttons)
         setImageViewResource(
             R.id.widget_play,
             if (state.isPlaying) R.drawable.widget_pause else R.drawable.widget_play
