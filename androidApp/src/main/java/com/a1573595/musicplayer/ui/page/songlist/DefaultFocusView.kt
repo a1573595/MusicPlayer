@@ -1,10 +1,12 @@
 package com.a1573595.musicplayer.ui.page.songlist
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewTreeObserver.OnTouchModeChangeListener
-import android.view.inputmethod.InputMethodManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * Takes the focus that Android hands out when no control has it: always before Android 9, and outside touch mode since.
@@ -38,7 +40,10 @@ class DefaultFocusView(context: Context) : View(context) {
     /** Android leaves the keyboard open when the activity is recreated in the same window. */
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-        if (gainFocus) context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+        if (!gainFocus) return
+
+        val window = (context as Activity).window
+        WindowCompat.getInsetsController(window, this).hide(WindowInsetsCompat.Type.ime())
     }
 
     /** Hides this view from Tab and the arrow keys. */
