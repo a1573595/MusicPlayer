@@ -10,6 +10,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.a1573595.musicplayer.R
+import com.a1573595.musicplayer.common.format.toSystemText
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 
@@ -33,11 +34,12 @@ class PlaybackNotificationFactory(
     }
 
     fun create(song: Song?, isPlaying: Boolean): Notification {
+        val name = song?.name?.toSystemText()
         val smallRemoteView = RemoteViews(context.packageName, R.layout.notification_small).apply {
-            setTextViewText(R.id.tv_name, song?.name)
+            setTextViewText(R.id.tv_name, name)
         }
         val largeRemoteView = RemoteViews(context.packageName, R.layout.notification_large).apply {
-            setTextViewText(R.id.tv_name, song?.name)
+            setTextViewText(R.id.tv_name, name)
             setImageViewResource(
                 R.id.img_play,
                 if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
@@ -58,8 +60,8 @@ class PlaybackNotificationFactory(
 
         return NotificationCompat.Builder(context, PlayerService.CHANNEL_ID_MUSIC)
             .setSmallIcon(R.drawable.ic_music)
-            .setContentTitle(song?.name)
-            .setContentText(song?.author)
+            .setContentTitle(name)
+            .setContentText(song?.author?.toSystemText())
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent())
