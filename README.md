@@ -79,7 +79,7 @@ Shared code, on the JVM and an iOS simulator:
 ./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test
 ```
 
-Android, with one emulator or device connected:
+Android, with one emulator or device connected: a phone in portrait or a closed foldable. `SongListActivityTest` fails on a tablet or an open foldable, where the list and the player are side by side and there is no mini player. Remove the app from the device first: Android 7 does not let Gradle install over it, and the build still succeeds without running a single test.
 ```sh
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```

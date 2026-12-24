@@ -79,7 +79,7 @@ xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
 ./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test
 ```
 
-Android，需要連接一台模擬器或裝置：
+Android，需要連接一台模擬器或裝置：直向的手機，或闔上的折疊機。平板與打開的折疊機會左右並排顯示清單與播放畫面，沒有迷你播放器，`SongListActivityTest` 會失敗。請先從裝置移除這個 app：Android 7 不允許 Gradle 直接覆蓋安裝，這時一項測試都沒有執行，建置仍會顯示成功。
 ```sh
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```
