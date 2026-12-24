@@ -73,7 +73,7 @@ class PlayerServiceTest {
         assertFalse(state.isPlaying)
         assertFalse(app.serviceWanted.value)
         waitUntil("the service to stop") { serviceRecord().isEmpty() }
-        assertEquals(null, notificationTitle())
+        waitUntil("the notification to go away") { notificationTitle() == null }
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
