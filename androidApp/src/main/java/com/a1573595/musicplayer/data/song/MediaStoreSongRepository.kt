@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.Cursor
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.domain.song.SongRepository
@@ -19,6 +20,15 @@ private const val MountRetryMillis = 500L
 
 /** MediaStore.MediaColumns.AUTHOR, which Android 10 and older do not have. */
 private const val AuthorColumn = "author"
+
+/** With every column, the sort key that Android 7 keeps of a very long title makes the row too large to read. */
+private val SongColumns = listOfNotNull(
+    MediaStore.Audio.Media._ID,
+    MediaStore.Audio.Media.TITLE,
+    MediaStore.Audio.Media.ARTIST,
+    MediaStore.Audio.Media.DURATION,
+    AuthorColumn.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }
+).toTypedArray()
 
 class MediaStoreSongRepository(
     private val context: Context,
@@ -71,16 +81,18 @@ class MediaStoreSongRepository(
     }
 
     private fun queryIfMounted(): Cursor? = try {
-        contentResolver.query(audioUri, null, null, null, null)
+        querySongs(audioUri)
     } catch (e: IllegalArgumentException) {
         // Android 10 and later throw "Volume external_primary not found" where older versions return null.
         if (e.message?.startsWith("Volume ") != true) throw e
         null
     }
 
+    private fun querySongs(uri: Uri): Cursor? = contentResolver.query(uri, SongColumns, null, null, null)
+
     suspend fun findSong(id: String): Song? = withContext(ioDispatcher) {
         try {
-            contentResolver.query(Uri.withAppendedPath(audioUri, id), null, null, null, null)?.use { cursor ->
+            querySongs(Uri.withAppendedPath(audioUri, id))?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.song() else null
             }
         } catch (e: Exception) {

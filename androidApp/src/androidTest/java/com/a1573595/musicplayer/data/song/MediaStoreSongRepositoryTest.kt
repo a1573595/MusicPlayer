@@ -19,6 +19,7 @@ import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.shell
+import com.a1573595.musicplayer.waitUntil
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.nio.ByteBuffer
 
 @RunWith(AndroidJUnit4::class)
 class MediaStoreSongRepositoryTest {
@@ -140,6 +143,72 @@ class MediaStoreSongRepositoryTest {
         }
     }
 
+    /** The key that these versions sort a title by is several times as long, and one row has to fit into 2 MB. */
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.P)
+    @Test
+    fun songWithAVeryLongTitle_isRead() {
+        val title = "Amber Platform ".repeat(40_000).trim()
+        val file = File(context.getExternalFilesDir(null), "LongTitle.mp3").apply { writeBytes(silentMp3(title)) }
+        val path = "/sdcard/Music/${file.name}"
+        val scan = "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$path"
+
+        try {
+            instrumentation.shell("cp ${file.path} $path")
+            instrumentation.shell(scan)
+            waitUntil("the file to be scanned") { idOf(file.name) != null }
+            val id = checkNotNull(idOf(file.name))
+            val repository = MediaStoreSongRepository(context)
+
+            assertEquals(title, runBlocking { repository.loadSongs() }.find { it.id == id }?.name)
+            assertEquals(title, runBlocking { repository.findSong(id) }?.name)
+        } finally {
+            instrumentation.shell("rm $path")
+            instrumentation.shell(scan)
+            file.delete()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun bothReadings_askOnlyForTheColumnsTheyUse() {
+        val fake = FakeMediaContext(context, mutableListOf({ songs("One") }, { songs("One") }))
+        val repository = MediaStoreSongRepository(fake)
+
+        runBlocking {
+            repository.loadSongs()
+            repository.findSong(audioFile.id)
+        }
+
+        val columns = listOfNotNull(
+            "_id",
+            "title",
+            "artist",
+            "duration",
+            "author".takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }
+        )
+        assertEquals(listOf(columns, columns), fake.projections)
+    }
+
+    private fun idOf(fileName: String): String? = context.contentResolver.query(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        arrayOf(MediaStore.Audio.Media._ID),
+        "${MediaStore.Audio.Media.DISPLAY_NAME} = ?",
+        arrayOf(fileName),
+        null
+    )?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    /** One second of empty frames behind an ID3 tag with this title. */
+    private fun silentMp3(title: String): ByteArray {
+        val text = byteArrayOf(0) + title.toByteArray(Charsets.ISO_8859_1)
+        val frame = "TIT2".toByteArray() + ByteBuffer.allocate(6).putInt(text.size).array() + text
+        val size = ByteArray(4) { (frame.size shr (7 * (3 - it)) and 0x7F).toByte() }
+        val silence = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00) + ByteArray(413)
+
+        return "ID3".toByteArray() + byteArrayOf(3, 0, 0) + size + frame + ByteArray(40 * silence.size) {
+            silence[it % silence.size]
+        }
+    }
+
     private val TestAudioFile.id get() = checkNotNull(uri.lastPathSegment)
 
     private fun MediaStoreSongRepository.findSong() = runBlocking { findSong(audioFile.id) }
@@ -177,6 +246,7 @@ class MediaStoreSongRepositoryTest {
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
 private class FakeMediaContext(base: Context, answers: MutableList<() -> Cursor?>) : ContextWrapper(base) {
     val opened = mutableListOf<String?>()
+    val projections = mutableListOf<List<String>?>()
 
     private val resolver = ContentResolver.wrap(object : ContentProvider() {
         override fun onCreate() = true
@@ -187,7 +257,10 @@ private class FakeMediaContext(base: Context, answers: MutableList<() -> Cursor?
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?
-        ) = answers.removeAt(0)()
+        ): Cursor? {
+            projections += projection?.toList()
+            return answers.removeAt(0)()
+        }
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
             opened += uri.lastPathSegment
