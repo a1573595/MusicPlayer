@@ -26,7 +26,7 @@ class DefaultFocusView(context: Context) : View(context) {
     // It does so right after this call, so the answer has to wait.
     private val onControllableInsetsChange = OnControllableInsetsChangedListener { _, types ->
         if (types and WindowInsetsCompat.Type.ime() != 0) post {
-            if (isFocused) {
+            if (isFocused || !rootView.hasFocus()) {
                 context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
             }
         }
