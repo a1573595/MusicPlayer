@@ -35,6 +35,7 @@ import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
 import com.a1573595.musicplayer.mountStorage
+import com.a1573595.musicplayer.notifyOfAllSongs
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -247,6 +248,36 @@ class SongListActivityTest {
         open()
         assertEquals(songsOfTheDevice + listOf(second, third), songNames())
         assertTrue(state.isPlaying)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun mountedCard_addsItsSongs_andKeepsTheSearch() {
+        val cardSong = insertSong("Card")
+        val removedSong = insertSong("Removed")
+        open()
+        node(SearchInput).performTextInput("Card")
+        waitForNode(item(cardSong))
+        SystemClock.sleep(1_000)
+        app.replaceSongsForE2E(state.songs.orEmpty().filter { it.name != cardSong })
+        waitForNoNode(item(cardSong))
+
+        instrumentation.notifyOfAllSongs()
+
+        waitForNode(item(cardSong))
+        waitForNoNode(item(removedSong))
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun removedCard_leavesItsSongsInTheList() {
+        val song = insertSong("Card")
+        open()
+        val songs = songNames()
+        delete(song)
+
+        instrumentation.notifyOfAllSongs()
+
+        SystemClock.sleep(1_500)
+        assertEquals(songs, songNames())
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)

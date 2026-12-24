@@ -34,6 +34,10 @@ fun Instrumentation.mountStorage() {
     }
 }
 
+/** What Android sends when it mounts or removes a card. It does not notify of each song that it knew from before. */
+fun Instrumentation.notifyOfAllSongs() =
+    targetContext.contentResolver.notifyChange(Uri.parse("content://media/external"), null)
+
 /** From Android 10 on, MediaStore refuses to delete a song for as long as it leaves the main storage out of the rest. */
 private fun Instrumentation.mainStorageSongCount(): Int {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0

@@ -82,15 +82,22 @@ class PlayerApplication : Application() {
             contentResolver.registerContentObserver(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 true,
-                MediaStoreAudioObserver(::addNewSong)
+                MediaStoreAudioObserver(::addNewSongs)
             )
         }
     }
 
-    private fun addNewSong(id: String) {
+    private fun addNewSongs(id: String) {
         scope.launch {
             newSongs.withLock {
-                player.state.first { it.songs != null && !it.isLoading }
+                val songs = player.state.first { it.songs != null && !it.isLoading }.songs.orEmpty()
+                // For the songs of a card that was in the device before, Android names only the place of all songs.
+                if (id.toLongOrNull() == null) {
+                    val ids = songs.mapTo(HashSet()) { it.id }
+                    if (songRepository.loadSongs().any { it.id !in ids }) player.reloadSongs()
+                    return@launch
+                }
+
                 val song = songRepository.findSong(id) ?: return@launch
                 if (player.addIfAbsent(song)) {
                     showToast(R.string.found_new_song)

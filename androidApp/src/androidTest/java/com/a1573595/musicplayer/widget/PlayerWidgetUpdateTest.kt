@@ -19,12 +19,12 @@ import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.mountStorage
+import com.a1573595.musicplayer.newSongsLockForE2E
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitUntil
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -164,10 +164,8 @@ class PlayerWidgetUpdateTest {
 
     /** Without the lock, a new song that the app is adding could end up in the list that it has not read yet. */
     private fun forgetSongs() {
-        val newSongs = PlayerApplication::class.java.getDeclaredField("newSongs").apply { isAccessible = true }
-
         app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
-        runBlocking { (newSongs.get(app) as Mutex).withLock { app.replaceSongsForE2E(null) } }
+        runBlocking { app.newSongsLockForE2E().withLock { app.replaceSongsForE2E(null) } }
     }
 
     private fun isRead(title: String) = app.player.state.value.songs.orEmpty().any { it.name == title }

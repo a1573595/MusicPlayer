@@ -6,6 +6,7 @@ import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
 import com.a1573595.musicplayer.domain.song.Song
+import kotlinx.coroutines.sync.Mutex
 
 fun Context.stopPlayerServiceForE2E() {
     val app = applicationContext as PlayerApplication
@@ -30,6 +31,10 @@ fun PlayerApplication.replaceSongsForE2E(songs: List<Song>?) {
         repeat(2) { player.toggleRepeat() }
     }
 }
+
+/** While a test holds it, the app adds no songs of the device to the list. */
+fun PlayerApplication.newSongsLockForE2E(): Mutex =
+    PlayerApplication::class.java.getDeclaredField("newSongs").apply { isAccessible = true }.get(this) as Mutex
 
 /** Empty while the service is not running. */
 fun serviceRecord(): String {

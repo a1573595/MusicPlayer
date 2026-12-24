@@ -21,11 +21,14 @@ import com.a1573595.musicplayer.domain.player.WidgetCommand
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.newSongsLockForE2E
+import com.a1573595.musicplayer.notifyOfAllSongs
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,6 +112,29 @@ class PlayerServiceTest {
         waitUntilPlaying(second)
         assertTrue(serviceRecord().contains("isForeground=true"))
         assertEquals("1", lastStartId())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun mountedCard_addsItsSongs_andTheSongPlaysOn() {
+        val cardSong = insertSong("Card")
+        val song = insertSong("Playing", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(state.songs.orEmpty().filter { it.id != cardSong.id })
+        onMain {
+            app.player.toggleRepeat()
+            app.player.toggleRandom()
+            play(song)
+            app.player.seekTo(20)
+        }
+        waitUntilPlaying(song)
+
+        instrumentation.notifyOfAllSongs()
+
+        waitUntil("the song of the card") { state.songs.orEmpty().any { it.id == cardSong.id } }
+        assertEquals(song.id, state.currentSong?.id)
+        assertTrue(state.isPlaying && state.isRepeat && state.isRandom)
+        assertTrue(app.player.progress() >= 20)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -234,10 +260,12 @@ class PlayerServiceTest {
 
     @Test(timeout = 2 * TOAST_QUEUE_MILLIS)
     fun widgetPlay_whenEveryFileIsDeleted_showsOneMessage() {
-        val songs = openThreeSongsAndForgetThem()
+        val songs = openThreeSongs()
         audioFiles.forEach { it.delete() }
         audioFiles.clear()
         SystemClock.sleep(SETTLE_MILLIS)
+        val newSongs = app.newSongsLockForE2E()
+        runBlocking { newSongs.lock() }
         app.replaceSongsForE2E(songs)
         val message = app.getString(R.string.no_song_found)
         var messages = 0
@@ -256,16 +284,19 @@ class PlayerServiceTest {
             assertEquals(1, messages)
             assertEquals(emptyList<Song>(), state.songs)
         } finally {
+            newSongs.unlock()
             instrumentation.uiAutomation.setOnAccessibilityEventListener(null)
         }
     }
 
-    private fun openThreeSongsAndForgetThem(): List<Song> {
+    private fun openThreeSongsAndForgetThem(): List<Song> =
+        openThreeSongs().also { app.replaceSongsForE2E(null) }
+
+    private fun openThreeSongs(): List<Song> {
         val songs = listOf("First", "Second", "Third").map { insertSong(it, durationSeconds = 60) }
         openSongList()
         waitUntil("the songs to be listed") { state.songs.orEmpty().map { it.id }.containsAll(songs.map { it.id }) }
         SystemClock.sleep(SETTLE_MILLIS)
-        app.replaceSongsForE2E(null)
         return songs
     }
 
