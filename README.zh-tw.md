@@ -3,22 +3,39 @@
 # MusicPlayer
 以 [Kotlin Multiplatform](https://kotlinlang.org/multiplatform/) 開發的 Android 與 iOS 音樂播放器範例。
 
-<a href='https://play.google.com/store/apps/details?id=com.a1573595.musicplayer'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png' height="100px"/></a>
-
 ### 螢幕截圖
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998333-94ab4c37-8747-4bad-a856-5b0faa45a918.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998337-959f343d-5fbd-465b-82ec-3b40b83373d9.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998342-61b342e0-e3b6-4d54-9b22-d71521be042c.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998362-0220679d-d87a-4261-a7c5-b7732dba64c0.jpg" width="24%">
+#### 手機
+Android 為淺色模式，iPhone 為暗黑模式。
+<div>
+    <img src="docs/screenshots/zh-tw/phone-android-list.webp" alt="Android 手機的歌曲清單" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-android-player.webp" alt="Android 手機的播放畫面" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-list.webp" alt="iPhone 暗黑模式的歌曲清單" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-player.webp" alt="iPhone 暗黑模式的播放畫面" width="24%">
+</div>
+<img src="docs/screenshots/zh-tw/phone-android-landscape.webp" alt="Android 手機橫向的播放畫面，唱片在左、按鍵在右" width="98%">
+
+#### 平板
+歌曲清單與播放畫面左右並排，分別是 Android 平板與 iPad。
+<div>
+    <img src="docs/screenshots/zh-tw/tablet-android-landscape.webp" alt="Android 平板橫向，並排顯示歌曲清單與播放畫面" width="67%">
+    <img src="docs/screenshots/zh-tw/tablet-ipad-portrait.webp" alt="iPad 直向的暗黑模式，並排顯示歌曲清單與播放畫面" width="29%">
 </div>
 
-暗黑模式。
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998449-fdda845f-e543-40fd-8b55-422eb1c8c036.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998453-e6c20810-53c6-489c-9ed3-c34837f1a5bc.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998455-cff859b9-c65f-4767-886b-1e3f858502f2.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998458-d3f07941-96d6-4eb9-9458-d73e216aa8d9.jpg" width="24%">
+#### 折疊機
+闔上與打開，分別是 Android 折疊機與 iPhone Duo。
+<div>
+    <img src="docs/screenshots/zh-tw/foldable-android-closed.webp" alt="Android 折疊機闔上時的播放畫面" width="30%">
+    <img src="docs/screenshots/zh-tw/foldable-android-open.webp" alt="Android 折疊機打開時，並排顯示歌曲清單與播放畫面" width="66%">
+</div>
+<div>
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-closed.webp" alt="iPhone Duo 闔上時暗黑模式的播放畫面" width="30%">
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-open.webp" alt="iPhone Duo 打開時的暗黑模式，並排顯示歌曲清單與播放畫面" width="66%">
+</div>
+
+#### 主畫面小工具
+<div>
+    <img src="docs/screenshots/zh-tw/widget-android.webp" alt="Android 主畫面上的小工具，有歌名與播放按鍵" width="45%">
+    <img src="docs/screenshots/zh-tw/widget-iphone.webp" alt="iPhone 主畫面上的小工具，有歌名與播放按鍵" width="30%">
 </div>
 
 ### 支援的裝置
@@ -67,12 +84,25 @@ Android，需要連接一台模擬器或裝置：
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```
 
-iOS app，請把名稱與版本換成您有的模擬器（用 `xcrun simctl list devices` 查）。模擬器的語言是中文時，在最前面加上 `TEST_RUNNER_EXPECT_LANG=zh`：
+iOS app，請在沒有安裝這個 app、或 app 裡沒有歌曲的模擬器上執行。**這些測試會刪除已匯入 app 的歌曲，請勿在有自己歌曲的 iPhone 或 iPad 上執行。** 請把名稱與版本換成您有的模擬器（用 `xcrun simctl list devices` 查）。模擬器的語言是中文時，在最前面加上 `TEST_RUNNER_EXPECT_LANG=zh`：
 ```sh
 xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
-  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -skip-testing:iosAppUITests/WidgetUITests
 ```
-`FirstLaunchUITests` 需要沒有歌曲的 app。`EdgeBackUITests` 與 `ImportPickerUITests` 需要歌曲，沒有時會略過。`.maestro/scripts/make-media.sh <資料夾>` 會用 [FFmpeg](https://ffmpeg.org/) 產生測試歌曲，再複製到 app 的 `Documents` 資料夾。
+`EdgeBackUITests`、`ImportPickerUITests` 與 `WidgetUITests` 需要歌曲，而 `iosAppTests` 會刪除歌曲，所以這三組請之後單獨執行。`WidgetUITests` 還需要 app 裡至少有兩首歌、主畫面上還沒有這個 app 的小工具，而且模擬器的語言是英文或繁體中文，否則會失敗，而不是略過。請重新啟動模擬器，用 [FFmpeg](https://ffmpeg.org/) 產生歌曲，複製到 app 裡再測試：
+```sh
+xcrun simctl bootstatus 'iPhone 16' -b
+.maestro/scripts/make-media.sh build/media
+cp build/media/E2E_0* build/media/E2E_NoTag.mp3 \
+  "$(xcrun simctl get_app_container 'iPhone 16' com.a1573595.musicplayer data)/Documents/"
+xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -only-testing:iosAppUITests/EdgeBackUITests -only-testing:iosAppUITests/ImportPickerUITests \
+  -only-testing:iosAppUITests/WidgetUITests
+```
+
+兩平台的端對端測試使用 Maestro，說明在 [.maestro/README.md](.maestro/README.md)（英文）。
 
 檢查文字是否兩種語言都有，需要 Python 3：
 ```sh

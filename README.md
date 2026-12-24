@@ -3,22 +3,39 @@
 # MusicPlayer
 Music player example for Android and iOS, made with [Kotlin Multiplatform](https://kotlinlang.org/multiplatform/).
 
-<a href='https://play.google.com/store/apps/details?id=com.a1573595.musicplayer'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png' height="100px"/></a>
-
 ### Screenshots
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998333-94ab4c37-8747-4bad-a856-5b0faa45a918.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998337-959f343d-5fbd-465b-82ec-3b40b83373d9.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998342-61b342e0-e3b6-4d54-9b22-d71521be042c.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998362-0220679d-d87a-4261-a7c5-b7732dba64c0.jpg" width="24%">
+#### Phone
+Android in light mode, iPhone in dark mode.
+<div>
+    <img src="docs/screenshots/en/phone-android-list.webp" alt="Song list on an Android phone" width="24%">
+    <img src="docs/screenshots/en/phone-android-player.webp" alt="Player on an Android phone" width="24%">
+    <img src="docs/screenshots/en/phone-iphone-list.webp" alt="Song list on an iPhone in dark mode" width="24%">
+    <img src="docs/screenshots/en/phone-iphone-player.webp" alt="Player on an iPhone in dark mode" width="24%">
+</div>
+<img src="docs/screenshots/en/phone-android-landscape.webp" alt="Player on an Android phone in landscape, with the disc on the left and the controls on the right" width="98%">
+
+#### Tablet
+The list and the player side by side, on an Android tablet and an iPad.
+<div>
+    <img src="docs/screenshots/en/tablet-android-landscape.webp" alt="Song list and player on an Android tablet in landscape" width="67%">
+    <img src="docs/screenshots/en/tablet-ipad-portrait.webp" alt="Song list and player on an iPad in portrait and dark mode" width="29%">
 </div>
 
-Dark Mode.
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998449-fdda845f-e543-40fd-8b55-422eb1c8c036.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998453-e6c20810-53c6-489c-9ed3-c34837f1a5bc.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998455-cff859b9-c65f-4767-886b-1e3f858502f2.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998458-d3f07941-96d6-4eb9-9458-d73e216aa8d9.jpg" width="24%">
+#### Foldable
+Closed and open, on an Android foldable and an iPhone Duo.
+<div>
+    <img src="docs/screenshots/en/foldable-android-closed.webp" alt="Player on a closed Android foldable" width="30%">
+    <img src="docs/screenshots/en/foldable-android-open.webp" alt="Song list and player on an open Android foldable" width="66%">
+</div>
+<div>
+    <img src="docs/screenshots/en/foldable-iphone-duo-closed.webp" alt="Player on a closed iPhone Duo in dark mode" width="30%">
+    <img src="docs/screenshots/en/foldable-iphone-duo-open.webp" alt="Song list and player on an open iPhone Duo in dark mode" width="66%">
+</div>
+
+#### Home screen widget
+<div>
+    <img src="docs/screenshots/en/widget-android.webp" alt="Widget with the song and its buttons on an Android home screen" width="45%">
+    <img src="docs/screenshots/en/widget-iphone.webp" alt="Widget with the song and its buttons on an iPhone home screen" width="30%">
 </div>
 
 ### Supported devices
@@ -67,12 +84,25 @@ Android, with one emulator or device connected:
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```
 
-iOS app. Replace the name and version with those of a simulator you have (`xcrun simctl list devices`), and put `TEST_RUNNER_EXPECT_LANG=zh` in front when its language is Chinese:
+iOS app, on a simulator without the app or without songs in it. **These tests delete the songs that were imported into the app, so do not run them on an iPhone or iPad with your own songs.** Replace the name and version with those of a simulator you have (`xcrun simctl list devices`), and put `TEST_RUNNER_EXPECT_LANG=zh` in front when its language is Chinese:
 ```sh
 xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
-  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -skip-testing:iosAppUITests/WidgetUITests
 ```
-`FirstLaunchUITests` needs an app without songs. `EdgeBackUITests` and `ImportPickerUITests` need songs, and are skipped without them. `.maestro/scripts/make-media.sh <folder>` makes some with [FFmpeg](https://ffmpeg.org/); copy them to the app's `Documents` folder.
+`EdgeBackUITests`, `ImportPickerUITests` and `WidgetUITests` need songs, and `iosAppTests` deletes them, so run these three afterwards. `WidgetUITests` fails instead of being skipped unless the app has at least two songs, the home screen does not have the app's widget yet, and the simulator's language is English or Traditional Chinese. Boot the simulator again, make some songs with [FFmpeg](https://ffmpeg.org/) and copy them into the app:
+```sh
+xcrun simctl bootstatus 'iPhone 16' -b
+.maestro/scripts/make-media.sh build/media
+cp build/media/E2E_0* build/media/E2E_NoTag.mp3 \
+  "$(xcrun simctl get_app_container 'iPhone 16' com.a1573595.musicplayer data)/Documents/"
+xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -only-testing:iosAppUITests/EdgeBackUITests -only-testing:iosAppUITests/ImportPickerUITests \
+  -only-testing:iosAppUITests/WidgetUITests
+```
+
+End to end, on both platforms, with Maestro: see [.maestro/README.md](.maestro/README.md).
 
 Texts in both languages, with Python 3:
 ```sh
