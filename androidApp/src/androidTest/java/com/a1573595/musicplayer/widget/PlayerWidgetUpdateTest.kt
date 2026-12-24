@@ -129,6 +129,7 @@ class PlayerWidgetUpdateTest {
 
         instrumentation.beforeStorageIsMounted {
             addWidget()
+            waitUntilShown(openApp)
             SystemClock.sleep(SettleMillis)
             assertEquals(listOf(openApp), onMain { shown.distinct() })
         }
