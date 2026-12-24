@@ -23,6 +23,9 @@ import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -111,8 +114,7 @@ class PlayerWidgetUpdateTest {
     @Test
     fun addedBeforeTheSongsAreRead_asksToOpenTheApp_thenShowsTheFirstSong() {
         val (first) = readTwoSongs()
-        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
-        app.replaceSongsForE2E(null)
+        forgetSongs()
 
         addWidget()
 
@@ -123,8 +125,7 @@ class PlayerWidgetUpdateTest {
     @Test
     fun updatedBeforeTheStorageIsMounted_asksToOpenTheApp_thenShowsTheFirstSong() {
         val (first) = readTwoSongs()
-        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
-        app.replaceSongsForE2E(null)
+        forgetSongs()
 
         instrumentation.beforeStorageIsMounted {
             addWidget()
@@ -139,8 +140,7 @@ class PlayerWidgetUpdateTest {
     @Test
     fun notifiedOfASongBeforeTheSongsAreRead_asksToOpenTheApp_thenShowsTheFirstSong() {
         val (first) = readTwoSongs()
-        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
-        app.replaceSongsForE2E(null)
+        forgetSongs()
         app.contentResolver.notifyChange(audioFiles.last().uri, null)
         SystemClock.sleep(SettleMillis)
 
@@ -159,6 +159,14 @@ class PlayerWidgetUpdateTest {
         onMain { app.player.reloadSongs() }
         waitUntil("the two songs to be read") { !app.player.state.value.isLoading && titles.all(::isRead) }
         return app.player.state.value.songs.orEmpty().take(2).map { it.name }
+    }
+
+    /** Without the lock, a new song that the app is adding could end up in the list that it has not read yet. */
+    private fun forgetSongs() {
+        val newSongs = PlayerApplication::class.java.getDeclaredField("newSongs").apply { isAccessible = true }
+
+        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
+        runBlocking { (newSongs.get(app) as Mutex).withLock { app.replaceSongsForE2E(null) } }
     }
 
     private fun isRead(title: String) = app.player.state.value.songs.orEmpty().any { it.name == title }

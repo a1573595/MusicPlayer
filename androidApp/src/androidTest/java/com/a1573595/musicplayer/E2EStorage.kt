@@ -1,6 +1,9 @@
 package com.a1573595.musicplayer
 
 import android.app.Instrumentation
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 
 /** Runs [action] as if the device had just started: Android mounts the storage of the songs a little later than that. */
@@ -22,11 +25,21 @@ fun Instrumentation.mountStorage() {
 
     waitUntil("MediaStore to find the storage") {
         try {
-            targetContext.contentResolver
-                .query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, null, null, null, null)
-                .use { it != null }
+            val songs = songCount(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+            val isMounted = Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED
+            isMounted && songs != null && songs >= mainStorageSongCount()
         } catch (_: IllegalArgumentException) {
             false
         }
     }
 }
+
+/** From Android 10 on, MediaStore refuses to delete a song for as long as it leaves the main storage out of the rest. */
+private fun Instrumentation.mainStorageSongCount(): Int {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+
+    return songCount(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)) ?: 0
+}
+
+private fun Instrumentation.songCount(uri: Uri): Int? =
+    targetContext.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media._ID), null, null, null)?.use { it.count }
