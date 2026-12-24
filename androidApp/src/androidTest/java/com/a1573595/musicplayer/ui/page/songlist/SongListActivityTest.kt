@@ -35,12 +35,17 @@ import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
 import com.a1573595.musicplayer.mountStorage
+import com.a1573595.musicplayer.newSongsLockForE2E
 import com.a1573595.musicplayer.notifyOfAllSongs
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitForActivity
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -278,6 +283,71 @@ class SongListActivityTest {
 
         SystemClock.sleep(1_500)
         assertEquals(songs, songNames())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun notifiedOfAllSongsTwice_readsThemOnce_andStillAddsANewSong() {
+        val cardSong = insertSong("Card")
+        val newSong = insertSong("New")
+        open()
+        SystemClock.sleep(1_500)
+        val newSongs = app.newSongsLockForE2E()
+
+        val songs = runBlocking {
+            newSongs.lock()
+            forget(cardSong, newSong)
+            instrumentation.notifyOfAllSongs()
+            SystemClock.sleep(1_000)
+            val firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
+            instrumentation.notifyOfAllSongs()
+            app.contentResolver.notifyChange(audioFiles.last().uri, null)
+            SystemClock.sleep(1_000)
+            newSongs.unlock()
+
+            firstReading.join()
+            songNames().also {
+                forget(cardSong, newSong)
+                newSongs.unlock()
+            }
+        }
+
+        assertTrue(songs.containsAll(listOf(cardSong, newSong)))
+        waitUntil("the new song") { newSong in songNames() }
+        assertFalse(cardSong in songNames())
+        instrumentation.notifyOfAllSongs()
+        waitUntil("the song of the card") { cardSong in songNames() }
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun notifiedOfAllSongsWhileTheyAreRead_readsThemAgain() {
+        val song = insertSong("Card")
+        open()
+        SystemClock.sleep(1_500)
+        val newSongs = app.newSongsLockForE2E()
+
+        val songs = runBlocking {
+            lateinit var firstReading: Job
+            lateinit var secondReading: Job
+            newSongs.lock()
+            instrumentation.beforeStorageIsMounted {
+                instrumentation.notifyOfAllSongs()
+                SystemClock.sleep(1_000)
+                firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
+                newSongs.unlock()
+                SystemClock.sleep(1_000)
+                instrumentation.notifyOfAllSongs()
+                SystemClock.sleep(1_000)
+                secondReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
+            }
+
+            firstReading.join()
+            forget(song)
+            newSongs.unlock()
+            secondReading.join()
+            songNames().also { newSongs.unlock() }
+        }
+
+        assertTrue(song in songs)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -563,6 +633,9 @@ class SongListActivityTest {
         file.delete()
         audioFiles -= file
     }
+
+    private fun forget(vararg names: String) =
+        app.replaceSongsForE2E(state.songs.orEmpty().filter { it.name !in names })
 
     private fun songNames() = state.songs.orEmpty().map { it.name }
 

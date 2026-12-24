@@ -138,6 +138,33 @@ class PlayerServiceTest {
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun mountedCard_whenThePlayingSongIsDeleted_addsItsSongs_andTheSongPlaysOn() {
+        insertSong("Next")
+        val cardSong = insertSong("Card")
+        val song = insertSong("Playing", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(state.songs.orEmpty().filter { it.id != cardSong.id })
+        onMain {
+            play(song)
+            app.player.seekTo(20)
+        }
+        waitUntilPlaying(song)
+        audioFiles.removeAt(audioFiles.lastIndex).delete()
+
+        instrumentation.notifyOfAllSongs()
+
+        waitUntil("the song of the card") { state.songs.orEmpty().any { it.id == cardSong.id } }
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertEquals(song.id, state.currentSong?.id)
+        assertTrue(state.isPlaying)
+        val progress = app.player.progress()
+        assertTrue(progress >= 20)
+        waitUntil("the song to play on") { app.player.progress() > progress }
+        assertEquals(cardSong.id, state.songs.orEmpty().last().id)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun widgetPlay_whenNoSongsAreRead_playsTheShownSong() {
         val (_, shown) = openThreeSongsAndForgetThem()
 

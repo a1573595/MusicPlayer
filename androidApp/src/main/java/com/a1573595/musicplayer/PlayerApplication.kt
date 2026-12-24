@@ -15,6 +15,7 @@ import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.data.song.MediaStoreSongRepository
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
+import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.widget.PlayerWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,9 @@ class PlayerApplication : Application() {
 
     /** Android notifies of a file again once it has scanned it, so the last notification has to be read last. */
     private val newSongs = Mutex()
+
+    /** Android 7 names the place of all songs once for each file that is deleted, whatever its type. */
+    private var isWaitingToReadAllSongs = false
 
     val serviceWanted = MutableStateFlow(false)
 
@@ -88,16 +92,15 @@ class PlayerApplication : Application() {
     }
 
     private fun addNewSongs(id: String) {
+        // For the songs of a card that was in the device before, Android names only the place of all songs.
+        if (id.toLongOrNull() == null) {
+            addAllNewSongs()
+            return
+        }
+
         scope.launch {
             newSongs.withLock {
-                val songs = player.state.first { it.songs != null && !it.isLoading }.songs.orEmpty()
-                // For the songs of a card that was in the device before, Android names only the place of all songs.
-                if (id.toLongOrNull() == null) {
-                    val ids = songs.mapTo(HashSet()) { it.id }
-                    if (songRepository.loadSongs().any { it.id !in ids }) player.reloadSongs()
-                    return@launch
-                }
-
+                songsOfTheList()
                 val song = songRepository.findSong(id) ?: return@launch
                 if (player.addIfAbsent(song)) {
                     showToast(R.string.found_new_song)
@@ -105,6 +108,25 @@ class PlayerApplication : Application() {
             }
         }
     }
+
+    private fun addAllNewSongs() {
+        if (isWaitingToReadAllSongs) return
+
+        isWaitingToReadAllSongs = true
+        scope.launch {
+            newSongs.withLock {
+                songsOfTheList()
+                isWaitingToReadAllSongs = false
+                val songs = songRepository.loadSongs()
+                val ids = songsOfTheList().mapTo(HashSet()) { it.id }
+                songs.filter { it.id !in ids }.forEach(player::addIfAbsent)
+            }
+        }
+    }
+
+    /** Waits while the list is being read. */
+    private suspend fun songsOfTheList(): List<Song> =
+        player.state.first { it.songs != null && !it.isLoading }.songs.orEmpty()
 
     private fun startPlayerService() {
         // Starting it again from the background throws on Android 12 and later.

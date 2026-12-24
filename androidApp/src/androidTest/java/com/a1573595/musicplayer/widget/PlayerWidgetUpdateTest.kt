@@ -20,6 +20,7 @@ import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.newSongsLockForE2E
+import com.a1573595.musicplayer.notifyOfAllSongs
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -81,6 +82,20 @@ class PlayerWidgetUpdateTest {
         onMain { app.player.pause() }
         app.replaceSongsForE2E(emptyList())
         waitUntilShown(noSong)
+    }
+
+    @Test
+    fun mountedCard_whenNoSongWasFound_showsTheFirstSong() {
+        val (first) = readTwoSongs()
+        SystemClock.sleep(SettleMillis)
+        addWidget()
+        app.replaceSongsForE2E(emptyList())
+        waitUntilShown(noSong)
+
+        instrumentation.notifyOfAllSongs()
+
+        waitUntilShown("$first, $play")
+        assertEquals(first, app.player.state.value.currentSong?.name)
     }
 
     /** New views would lose a tap that is under way. */
