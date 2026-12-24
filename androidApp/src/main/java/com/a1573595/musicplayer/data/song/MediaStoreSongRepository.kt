@@ -71,8 +71,8 @@ class MediaStoreSongRepository(
         var wasEmpty = false
 
         while (true) {
-            queryIfMounted()?.let { cursor ->
-                if (wasEmpty || cursor.count > 0) return cursor
+            queryIfMounted(audioUri)?.let { cursor ->
+                if (cursor.count > 0 || (wasEmpty && !isMainStorageLeftOut())) return cursor
                 cursor.close()
                 wasEmpty = true
             }
@@ -80,8 +80,16 @@ class MediaStoreSongRepository(
         }
     }
 
-    private fun queryIfMounted(): Cursor? = try {
-        querySongs(audioUri)
+    /** From Android 10 on, all storage together has no songs until MediaStore hears that the main one is mounted. */
+    private fun isMainStorageLeftOut(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+
+        val mainStorage = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        return queryIfMounted(mainStorage)?.use { it.count > 0 } ?: true
+    }
+
+    private fun queryIfMounted(uri: Uri): Cursor? = try {
+        querySongs(uri)
     } catch (e: IllegalArgumentException) {
         // Android 10 and later throw "Volume external_primary not found" where older versions return null.
         if (e.message?.startsWith("Volume ") != true) throw e

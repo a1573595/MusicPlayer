@@ -106,6 +106,23 @@ class MediaStoreSongRepositoryTest {
         assertEquals(listOf(audioFile.title), songs.map { it.name })
     }
 
+    /** All storage together has no songs for as long as MediaStore leaves the main storage out of it. */
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun loadSongs_whileTheMainStorageIsLeftOut_waitsForTheSongs() {
+        val mainStorageAnswers = listOf<() -> Cursor?>(
+            { songs(audioFile.title) },
+            { throw IllegalArgumentException("Volume external_primary not found") }
+        )
+
+        for (mainStorage in mainStorageAnswers) {
+            val answers = mutableListOf<() -> Cursor?>({ songs() }, { songs() }, { songs() }, { songs(audioFile.title) })
+            val repository = MediaStoreSongRepository(FakeMediaContext(context, answers, mainStorage))
+
+            assertEquals(listOf(audioFile.title), runBlocking { repository.loadSongs() }.map { it.name })
+        }
+    }
+
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
     @Test
     fun loadSongs_withoutSongs_isEmpty() {
@@ -244,7 +261,11 @@ class MediaStoreSongRepositoryTest {
 }
 
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
-private class FakeMediaContext(base: Context, answers: MutableList<() -> Cursor?>) : ContextWrapper(base) {
+private class FakeMediaContext(
+    base: Context,
+    answers: MutableList<() -> Cursor?>,
+    mainStorage: () -> Cursor? = { MatrixCursor(arrayOf(MediaStore.Audio.Media._ID)) }
+) : ContextWrapper(base) {
     val opened = mutableListOf<String?>()
     val projections = mutableListOf<List<String>?>()
 
@@ -259,7 +280,8 @@ private class FakeMediaContext(base: Context, answers: MutableList<() -> Cursor?
             sortOrder: String?
         ): Cursor? {
             projections += projection?.toList()
-            return answers.removeAt(0)()
+            val isMainStorage = uri.pathSegments.first() == MediaStore.VOLUME_EXTERNAL_PRIMARY
+            return if (isMainStorage) mainStorage() else answers.removeAt(0)()
         }
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
