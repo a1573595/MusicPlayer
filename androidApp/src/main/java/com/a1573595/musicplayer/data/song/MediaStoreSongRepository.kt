@@ -17,6 +17,9 @@ import java.io.FileDescriptor
 
 private const val MountRetryMillis = 500L
 
+/** MediaStore.MediaColumns.AUTHOR, which Android 10 and older do not have. */
+private const val AuthorColumn = "author"
+
 class MediaStoreSongRepository(
     private val context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -30,11 +33,15 @@ class MediaStoreSongRepository(
         queryWhenMounted().use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getString(idColumn)
                 val title = cursor.getString(titleColumn)
-                findSongById(id, title)?.let { song ->
+                val duration = cursor.getLong(durationColumn)
+                val listedSong =
+                    if (duration > 0) Song(id, title, cursor.artist(), duration) else findSongById(id, title)
+                listedSong?.let { song ->
                     if (!songs.contains(song)) {
                         songs += song
                     }
@@ -44,6 +51,11 @@ class MediaStoreSongRepository(
 
         songs
     }
+
+    private fun Cursor.artist(): String =
+        getString(getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)).takeIf { it != MediaStore.UNKNOWN_STRING }
+            ?: getColumnIndex(AuthorColumn).takeIf { it >= 0 }?.let(::getString)
+            ?: context.getString(R.string.unknown)
 
     /** Android starts apps for their widgets before it mounts the storage, and has no songs for a moment after that. */
     private suspend fun queryWhenMounted(): Cursor {
