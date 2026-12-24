@@ -174,7 +174,10 @@ class PlayerWidgetUpdateTest {
         }
         onMain { app.player.reloadSongs() }
         waitUntil("the two songs to be read") { !app.player.state.value.isLoading && titles.all(::isRead) }
-        return app.player.state.value.songs.orEmpty().take(2).map { it.name }
+        val songs = app.player.state.value.songs.orEmpty().take(2)
+        onMain { app.player.reloadSongs(songs.first().id) }
+        waitUntil("the first song to be the current one") { !app.player.state.value.isLoading }
+        return songs.map { it.name }
     }
 
     /** Without the lock, a new song that the app is adding could end up in the list that it has not read yet. */
