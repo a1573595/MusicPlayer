@@ -164,6 +164,45 @@ class PlayerServiceTest {
         assertEquals(cardSong.id, state.songs.orEmpty().last().id)
     }
 
+    /** Android 7 gives the songs of a card new ids each time the card is put back. */
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun cardIsPutBack_whilePaused_listsItsSongsOnce() {
+        val cardSong = insertSong("Card")
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        val ids = state.songs.orEmpty().map { it.id }
+        replaceId(cardSong)
+
+        instrumentation.notifyOfAllSongs()
+
+        waitUntil("the song of the card") { state.songs.orEmpty().any { it.id == cardSong.id } }
+        assertEquals(ids, state.songs.orEmpty().map { it.id })
+        assertFalse(state.isPlaying)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun cardIsPutBack_whileAnotherSongPlays_listsItsSongsOnce_andTheSongPlaysOn() {
+        val cardSong = insertSong("Card")
+        val song = insertSong("Playing", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        val ids = state.songs.orEmpty().map { it.id }
+        replaceId(cardSong)
+        onMain {
+            play(song)
+            app.player.seekTo(20)
+        }
+        waitUntilPlaying(song)
+
+        instrumentation.notifyOfAllSongs()
+
+        waitUntil("the song of the card") { state.songs.orEmpty().any { it.id == cardSong.id } }
+        assertEquals(ids, state.songs.orEmpty().map { it.id })
+        assertEquals(song.id, state.currentSong?.id)
+        assertTrue(state.isPlaying)
+        assertTrue(app.player.progress() >= 20)
+    }
+
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun widgetPlay_whenNoSongsAreRead_playsTheShownSong() {
         val (_, shown) = openThreeSongsAndForgetThem()
@@ -393,6 +432,9 @@ class PlayerServiceTest {
         activity = instrumentation.launchActivity(SongListActivity::class.java)
         waitUntil("the song list to load") { state.songs != null && !state.isLoading }
     }
+
+    private fun replaceId(song: Song) =
+        app.replaceSongsForE2E(state.songs.orEmpty().map { if (it.id == song.id) it.copy(id = "old") else it })
 
     private fun play(song: Song) {
         val position = state.songs.orEmpty().indexOfFirst { it.id == song.id }

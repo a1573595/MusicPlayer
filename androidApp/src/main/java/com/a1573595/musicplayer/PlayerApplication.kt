@@ -15,7 +15,7 @@ import com.a1573595.musicplayer.data.player.PlayerService
 import com.a1573595.musicplayer.data.song.MediaStoreSongRepository
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.PlaybackQueue
-import com.a1573595.musicplayer.domain.song.Song
+import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.widget.PlayerWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +100,7 @@ class PlayerApplication : Application() {
 
         scope.launch {
             newSongs.withLock {
-                songsOfTheList()
+                stateWithSongs()
                 val song = songRepository.findSong(id) ?: return@launch
                 if (player.addIfAbsent(song)) {
                     showToast(R.string.found_new_song)
@@ -115,18 +115,26 @@ class PlayerApplication : Application() {
         isWaitingToReadAllSongs = true
         scope.launch {
             newSongs.withLock {
-                songsOfTheList()
+                stateWithSongs()
                 isWaitingToReadAllSongs = false
                 val songs = songRepository.loadSongs()
-                val ids = songsOfTheList().mapTo(HashSet()) { it.id }
-                songs.filter { it.id !in ids }.forEach(player::addIfAbsent)
+                val state = stateWithSongs()
+                val ids = state.songs.orEmpty().mapTo(HashSet()) { it.id }
+                val missingSongs = songs.filter { it.id !in ids }
+
+                if (state.isPlaying && songs.none { it.id == state.currentSong?.id }) {
+                    // Reading the list again would stop a song that plays on after its file was deleted.
+                    missingSongs.forEach(player::addIfAbsent)
+                } else if (missingSongs.isNotEmpty()) {
+                    player.reloadSongs()
+                }
             }
         }
     }
 
     /** Waits while the list is being read. */
-    private suspend fun songsOfTheList(): List<Song> =
-        player.state.first { it.songs != null && !it.isLoading }.songs.orEmpty()
+    private suspend fun stateWithSongs(): PlaybackState =
+        player.state.first { it.songs != null && !it.isLoading }
 
     private fun startPlayerService() {
         // Starting it again from the background throws on Android 12 and later.

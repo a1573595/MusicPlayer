@@ -305,6 +305,7 @@ class SongListActivityTest {
             newSongs.unlock()
 
             firstReading.join()
+            waitForTheList()
             songNames().also {
                 forget(cardSong, newSong)
                 newSongs.unlock()
@@ -341,9 +342,11 @@ class SongListActivityTest {
             }
 
             firstReading.join()
+            waitForTheList()
             forget(song)
             newSongs.unlock()
             secondReading.join()
+            waitForTheList()
             songNames().also { newSongs.unlock() }
         }
 
@@ -636,6 +639,8 @@ class SongListActivityTest {
 
     private fun forget(vararg names: String) =
         app.replaceSongsForE2E(state.songs.orEmpty().filter { it.name !in names })
+
+    private fun waitForTheList() = waitUntil("the list to be read") { !state.isLoading }
 
     private fun songNames() = state.songs.orEmpty().map { it.name }
 
