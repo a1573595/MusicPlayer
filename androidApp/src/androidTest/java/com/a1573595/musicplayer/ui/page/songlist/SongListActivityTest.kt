@@ -32,6 +32,7 @@ import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -78,6 +79,7 @@ class SongListActivityTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.mountStorage()
         instrumentation.setInTouchMode(true)
         app.stopPlayerServiceForE2E()
         composeRule.mainClock.autoAdvance = false

@@ -18,6 +18,7 @@ import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
+import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -47,6 +48,7 @@ class PlayerWidgetUpdateTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.mountStorage()
         instrumentation.shell("appwidget grantbind --package ${app.packageName} --user 0")
         app.stopPlayerServiceForE2E()
     }
