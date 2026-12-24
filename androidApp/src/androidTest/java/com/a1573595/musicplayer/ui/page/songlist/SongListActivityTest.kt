@@ -651,14 +651,14 @@ class SongListActivityTest {
     private fun count(tag: String) =
         composeRule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes(false).size
 
-    private fun waitForNode(tag: String) = waitUntil("$tag to appear") {
-        composeRule.mainClock.advanceTimeByFrame()
-        count(tag) == 1
-    }
+    private fun waitForNode(tag: String) = waitForCount(1, tag, "$tag to appear")
 
-    private fun waitForNoNode(tag: String) = waitUntil("$tag to go away") {
-        composeRule.mainClock.advanceTimeByFrame()
-        count(tag) == 0
+    private fun waitForNoNode(tag: String) = waitForCount(0, tag, "$tag to go away")
+
+    /** Each try takes about 100 ms, so animations run at their normal speed. */
+    private fun waitForCount(expected: Int, tag: String, description: String) = waitUntil(description) {
+        advance(100)
+        count(tag) == expected
     }
 
     private fun advance(millis: Long) = composeRule.mainClock.advanceTimeBy(millis)
