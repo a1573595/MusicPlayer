@@ -135,9 +135,13 @@ final class PlaybackTests: XCTestCase {
         player.toggleRepeat()
         defer { player.toggleRepeat() }
 
-        player.play(position: 0)
-        for round in 2...4 {
-            try await wait("A plays for 1 second") { self.player.progress() == 1 }
+        // iOS skips the second of these, because its own time is still close.
+        for count in 1...2 {
+            player.play(position: 0)
+            try await wait("A starts") { self.sentStarts.count == count }
+        }
+        for round in 3...5 {
+            try await wait("A plays for 2 seconds") { self.player.progress() == 2 }
             NotificationCenter.default.post(
                 name: AVPlayerItem.didPlayToEndTimeNotification,
                 object: try systemPlayer().currentItem
@@ -146,22 +150,24 @@ final class PlaybackTests: XCTestCase {
             XCTAssertTrue(sentInfo.suffix(2).allSatisfy(isPlaying), "The lock screen shows a pause")
         }
 
-        try await wait("A plays for 1 second") { self.player.progress() == 1 }
+        try await wait("A plays for 2 seconds") { self.player.progress() == 2 }
         player.pause()
         player.togglePlay()
-        try await wait("A resumes") { self.sentStarts.count == 5 }
-        for count in 6...7 {
+        try await wait("A resumes") { self.sentStarts.count == 6 }
+        for count in 7...8 {
             player.play(position: 0)
             try await wait("A is loaded again") { self.sentStarts.count == count }
         }
 
         player.seekTo(progress: 12)
         player.seekTo(progress: 12)
-        XCTAssertEqual(sentStarts.count, 9)
+        XCTAssertEqual(sentStarts.count, 10)
 
-        // iOS takes 0.01 seconds for no difference, and 0.05 for one.
-        for (previous, start) in zip(sentStarts, sentStarts.dropFirst()) {
-            XCTAssertGreaterThan(abs(start - previous), 0.05)
+        // iOS takes 0.01 seconds for no difference, and 0.05 for one. It may have skipped the start in between.
+        for distance in 1...2 {
+            for (previous, start) in zip(sentStarts, sentStarts.dropFirst(distance)) {
+                XCTAssertGreaterThan(abs(start - previous), 0.05, "\(sentStarts)")
+            }
         }
     }
 
