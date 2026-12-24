@@ -10,6 +10,7 @@ final class PlaybackTests: XCTestCase {
 
     private var startedPlayer: AVPlayer?
     private var observer: NSObjectProtocol?
+    private var sentInfo: [NSDictionary] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -110,6 +111,58 @@ final class PlaybackTests: XCTestCase {
 
         try trigger(center.togglePlayPauseCommand)
         try await wait("toggle to pause") { !self.state.isPlaying }
+    }
+
+    func testRemotePlayWhilePlaying_changesNothing() async throws {
+        player.play(position: 0)
+        try await wait("A plays for 1 second") { self.player.progress() >= 1 }
+        player.pause()
+        player.togglePlay()
+        try await wait("A plays on") { self.state.isPlaying && self.player.progress() >= 4 }
+
+        try trigger(MPRemoteCommandCenter.shared().playCommand)
+
+        try await watch(seconds: 1.5) { XCTAssertGreaterThanOrEqual(self.player.progress(), 4) }
+        XCTAssertGreaterThanOrEqual(player.progress(), 5)
+        XCTAssertTrue(state.isPlaying)
+    }
+
+    func testPlayingAgainFromTheSamePlace_isNewToTheSystem() async throws {
+        let observation = MPNowPlayingInfoCenter.default().observe(\.nowPlayingInfo) { [weak self] center, _ in
+            MainActor.assumeIsolated { self?.sentInfo.append((center.nowPlayingInfo ?? [:]) as NSDictionary) }
+        }
+        defer { observation.invalidate() }
+        player.toggleRepeat()
+        defer { player.toggleRepeat() }
+
+        player.play(position: 0)
+        for round in 2...4 {
+            try await wait("A plays for 1 second") { self.player.progress() == 1 }
+            NotificationCenter.default.post(
+                name: AVPlayerItem.didPlayToEndTimeNotification,
+                object: try systemPlayer().currentItem
+            )
+            try await wait("round \(round)") { self.sentStarts.count == round }
+            XCTAssertTrue(sentInfo.suffix(2).allSatisfy(isPlaying), "The lock screen shows a pause")
+        }
+
+        try await wait("A plays for 1 second") { self.player.progress() == 1 }
+        player.pause()
+        player.togglePlay()
+        try await wait("A resumes") { self.sentStarts.count == 5 }
+        for count in 6...7 {
+            player.play(position: 0)
+            try await wait("A is loaded again") { self.sentStarts.count == count }
+        }
+
+        player.seekTo(progress: 12)
+        player.seekTo(progress: 12)
+        XCTAssertEqual(sentStarts.count, 9)
+
+        // iOS takes 0.01 seconds for no difference, and 0.05 for one.
+        for (previous, start) in zip(sentStarts, sentStarts.dropFirst()) {
+            XCTAssertGreaterThan(abs(start - previous), 0.05)
+        }
     }
 
     func testInterruptionWhilePlaying_pausesThenResumes() async throws {
@@ -263,6 +316,14 @@ final class PlaybackTests: XCTestCase {
 
     private func nowPlaying(_ key: String) -> Any? {
         MPNowPlayingInfoCenter.default().nowPlayingInfo?[key]
+    }
+
+    private var sentStarts: [Double] {
+        sentInfo.filter(isPlaying).compactMap { $0[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double }
+    }
+
+    private func isPlaying(_ info: NSDictionary) -> Bool {
+        info[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1
     }
 
     /// Only the system can trigger a remote command through public API, so this test uses private API.

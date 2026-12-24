@@ -77,7 +77,7 @@ internal fun loadSongsForTheFirstTime() {
 
 private fun addRemoteCommands(player: PlaybackCoordinator) {
     with(MPRemoteCommandCenter.sharedCommandCenter()) {
-        playCommand.onTriggered { player.play() }
+        playCommand.onTriggered { if (!player.state.value.isPlaying) player.play() }
         pauseCommand.onTriggered { player.pause() }
         togglePlayPauseCommand.onTriggered { player.togglePlay() }
         nextTrackCommand.onTriggered { player.skipToNext() }
