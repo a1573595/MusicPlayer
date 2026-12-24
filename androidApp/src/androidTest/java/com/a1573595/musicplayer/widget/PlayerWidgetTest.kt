@@ -148,6 +148,35 @@ class PlayerWidgetTest {
         assertEquals(0, large.layout.getEllipsisCount(0))
     }
 
+    /** Such a line is taller than one in a single script. */
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Test
+    fun titleInTwoScripts_isWhole_whereOneLineJustFits() {
+        val cases = listOf(
+            Size(181, 85) to 1f,
+            Size(212, 92) to 1.3f,
+            Size(279, 92) to 1.3f,
+            Size(378, 92) to 1.3f,
+            Size(378, 92) to 2f
+        )
+        for ((size, fontScale) in cases) {
+            assertLayout("stack", size, fontScale)
+            val widget = render(size, stateOf(song.copy(name = "琥珀 Groovy 月台")), fontScale)
+            assertTrue("$size at $fontScale is cut or covered", widget.showsTheWholeTitle())
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Test
+    fun preview_showsTheWholeName_atEveryFontSize() {
+        for (size in listOf(Size(276, 85), Size(378, 92), Size(438, 92), Size(276, 102), Size(406, 107))) {
+            for (fontScale in listOf(1f, 1.3f, 2f)) {
+                val preview = render(size, RemoteViews(app.packageName, R.layout.widget_preview), fontScale)
+                assertTrue("$size at $fontScale is cut or covered", preview.showsTheWholeTitle())
+            }
+        }
+    }
+
     @Test
     fun fontAbove130Percent_looksLike130Percent() {
         val sizes = listOf(

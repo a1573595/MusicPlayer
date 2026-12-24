@@ -42,6 +42,8 @@ class PlayerWidgetUpdateTest {
     private val audioFiles = mutableListOf<TestAudioFile>()
     private val shown = mutableListOf<String>()
     private val host = RecordingHost(app) { shown += it }
+    private val play = app.getString(R.string.play)
+    private val pause = app.getString(R.string.pause)
     private val openApp = "${app.getString(R.string.widget_open_app)}, no buttons"
     private val noSong = "${app.getString(R.string.no_song_found)}, no buttons"
 
@@ -65,14 +67,14 @@ class PlayerWidgetUpdateTest {
     fun playPauseSkipAndEmptyList_changeTheWidget() {
         val (first, second) = readTwoSongs()
         addWidget()
-        waitUntilShown("$first, Play")
+        waitUntilShown("$first, $play")
 
         onMain { app.player.play() }
-        waitUntilShown("$first, Pause")
+        waitUntilShown("$first, $pause")
         onMain { app.player.pause() }
-        waitUntilShown("$first, Play")
+        waitUntilShown("$first, $play")
         onMain { app.player.skipToNext() }
-        waitUntilShown("$second, Pause")
+        waitUntilShown("$second, $pause")
         onMain { app.player.pause() }
         app.replaceSongsForE2E(emptyList())
         waitUntilShown(noSong)
@@ -83,12 +85,12 @@ class PlayerWidgetUpdateTest {
     fun update_keepsTheViews() {
         val (first) = readTwoSongs()
         val widget = addWidget()
-        waitUntilShown("$first, Play")
+        waitUntilShown("$first, $play")
         val before = onMain { widget.findViewById<View>(R.id.widget_title) }
 
         onMain { app.player.play() }
 
-        waitUntilShown("$first, Pause")
+        waitUntilShown("$first, $pause")
         assertSame(before, onMain { widget.findViewById<View>(R.id.widget_title) })
     }
 
@@ -96,7 +98,7 @@ class PlayerWidgetUpdateTest {
     fun songsThatAreNotReadYet_leaveTheWidgetAlone() {
         val (first) = readTwoSongs()
         addWidget()
-        waitUntilShown("$first, Play")
+        waitUntilShown("$first, $play")
         SystemClock.sleep(SettleMillis)
         val before = onMain { shown.toList() }
 
@@ -114,8 +116,8 @@ class PlayerWidgetUpdateTest {
 
         addWidget()
 
-        waitUntilShown("$first, Play")
-        assertEquals(listOf(openApp, "$first, Play"), onMain { shown.distinct() })
+        waitUntilShown("$first, $play")
+        assertEquals(listOf(openApp, "$first, $play"), onMain { shown.distinct() })
     }
 
     @Test
@@ -130,8 +132,8 @@ class PlayerWidgetUpdateTest {
             assertEquals(listOf(openApp), onMain { shown.distinct() })
         }
 
-        waitUntilShown("$first, Play")
-        assertEquals(listOf(openApp, "$first, Play"), onMain { shown.distinct() })
+        waitUntilShown("$first, $play")
+        assertEquals(listOf(openApp, "$first, $play"), onMain { shown.distinct() })
     }
 
     private fun readTwoSongs(): List<String> {

@@ -2,7 +2,7 @@
 <resources>
     <item name="widget_by_orientation" type="layout">@layout/widget_stack</item>
     <dimen name="widget_play_padding">1dp</dimen>
-    <!-- A widget of 80dp leaves the title 16dp, less than a line, so it may reach into the space around it. -->
+    <!-- A low stack leaves the title less than a line, 16dp at 80dp, so it may reach into the space around it. -->
     <dimen name="widget_stack_title_margin">-8dp</dimen>
     <!-- Moves the buttons down when the widget is lower than 84dp. -->
     <dimen name="widget_stack_buttons_margin">28dp</dimen>
