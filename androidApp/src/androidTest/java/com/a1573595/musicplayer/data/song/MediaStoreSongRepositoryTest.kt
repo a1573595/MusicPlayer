@@ -117,16 +117,45 @@ class MediaStoreSongRepositoryTest {
         }
     }
 
+    @Test
+    fun findSong_takesTheDurationAndTheArtistFromTheMediaStore() {
+        val song = repositoryWith(artist = "Listed", duration = 5_000).findSong()
+
+        assertEquals(Song(audioFile.id, audioFile.title, "Listed", 5_000), song)
+    }
+
+    /** Android notifies of a new file before it has read it. */
+    @Test
+    fun findSong_withoutADuration_readsItFromTheFile() {
+        val song = repositoryWith(artist = MediaStore.UNKNOWN_STRING, duration = 0).findSong()
+
+        assertEquals(Song(audioFile.id, audioFile.title, context.getString(R.string.unknown), 1_000), song)
+    }
+
+    /** The last parts of addresses that Android notifies of, and of a song that is gone. */
+    @Test
+    fun findSong_withoutSuchASong_isNull() {
+        for (id in listOf("media", "external", Long.MAX_VALUE.toString())) {
+            assertNull(id, runBlocking { MediaStoreSongRepository(context).findSong(id) })
+        }
+    }
+
+    private val TestAudioFile.id get() = checkNotNull(uri.lastPathSegment)
+
+    private fun MediaStoreSongRepository.findSong() = runBlocking { findSong(audioFile.id) }
+
+    private fun loadSong(artist: String, duration: Long) =
+        runBlocking { repositoryWith(artist, duration).loadSongs() }.find { it.id == audioFile.id }
+
     /** Lists the test file with these values. From Android 10 on, MediaStore itself does not take them from a test. */
-    private fun loadSong(artist: String, duration: Long): Song? {
-        val id = checkNotNull(audioFile.uri.lastPathSegment)
+    private fun repositoryWith(artist: String, duration: Long): MediaStoreSongRepository {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val listed = songs().apply { addRow(arrayOf<Any?>(id, audioFile.title, artist, duration)) }
-            return loadSongs({ listed }).singleOrNull()
+            val listed = songs().apply { addRow(arrayOf<Any?>(audioFile.id, audioFile.title, artist, duration)) }
+            return MediaStoreSongRepository(FakeMediaContext(context, mutableListOf({ listed })))
         }
 
         instrumentation.shell("content update --uri ${audioFile.uri} --bind artist:s:$artist --bind duration:i:$duration")
-        return runBlocking { MediaStoreSongRepository(context).loadSongs() }.find { it.id == id }
+        return MediaStoreSongRepository(context)
     }
 
     private fun loadSongs(vararg answers: () -> Cursor?) = runBlocking {

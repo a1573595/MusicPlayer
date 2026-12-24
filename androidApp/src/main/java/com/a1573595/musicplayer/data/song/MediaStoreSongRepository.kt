@@ -31,17 +31,8 @@ class MediaStoreSongRepository(
         val songs = mutableListOf<Song>()
 
         queryWhenMounted().use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-
             while (cursor.moveToNext()) {
-                val id = cursor.getString(idColumn)
-                val title = cursor.getString(titleColumn)
-                val duration = cursor.getLong(durationColumn)
-                val listedSong =
-                    if (duration > 0) Song(id, title, cursor.artist(), duration) else findSongById(id, title)
-                listedSong?.let { song ->
+                cursor.song()?.let { song ->
                     if (!songs.contains(song)) {
                         songs += song
                     }
@@ -50,6 +41,14 @@ class MediaStoreSongRepository(
         }
 
         songs
+    }
+
+    private fun Cursor.song(): Song? {
+        val id = getString(getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
+        val title = getString(getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE))
+        val duration = getLong(getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION))
+
+        return if (duration > 0) Song(id, title, artist(), duration) else findSongById(id, title)
     }
 
     private fun Cursor.artist(): String =
@@ -80,8 +79,15 @@ class MediaStoreSongRepository(
     }
 
     suspend fun findSong(id: String): Song? = withContext(ioDispatcher) {
-        val songUri = Uri.withAppendedPath(audioUri, id)
-        findSongById(id, getSongTitle(songUri))
+        try {
+            contentResolver.query(Uri.withAppendedPath(audioUri, id), null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.song() else null
+            }
+        } catch (e: Exception) {
+            // Android also notifies of addresses that are not a song, and MediaStore throws on those.
+            Timber.e(e)
+            null
+        }
     }
 
     private fun findSongById(id: String, title: String): Song? {
@@ -127,21 +133,5 @@ class MediaStoreSongRepository(
         } finally {
             metadataRetriever.release()
         }
-    }
-
-    private fun getSongTitle(uri: Uri): String {
-        var title: String? = uri.lastPathSegment
-
-        try {
-            contentResolver.query(uri, null, null, null, null)?.use {
-                if (it.moveToNext()) {
-                    title = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE))
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e)
-        }
-
-        return title ?: ""
     }
 }
