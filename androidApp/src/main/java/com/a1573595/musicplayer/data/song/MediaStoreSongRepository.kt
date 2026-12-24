@@ -1,6 +1,7 @@
 package com.a1573595.musicplayer.data.song
 
 import android.content.Context
+import android.database.Cursor
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
@@ -9,9 +10,12 @@ import com.a1573595.musicplayer.domain.song.SongRepository
 import com.a1573595.musicplayer.domain.song.Song
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.FileDescriptor
+
+private const val MountRetryMillis = 500L
 
 class MediaStoreSongRepository(
     private val context: Context,
@@ -23,7 +27,7 @@ class MediaStoreSongRepository(
     override suspend fun loadSongs(): List<Song> = withContext(ioDispatcher) {
         val songs = mutableListOf<Song>()
 
-        contentResolver.query(audioUri, null, null, null, null)?.use { cursor ->
+        queryWhenMounted().use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
 
@@ -39,6 +43,28 @@ class MediaStoreSongRepository(
         }
 
         songs
+    }
+
+    /** Android starts apps for their widgets before it mounts the storage, and has no songs for a moment after that. */
+    private suspend fun queryWhenMounted(): Cursor {
+        var wasEmpty = false
+
+        while (true) {
+            queryIfMounted()?.let { cursor ->
+                if (wasEmpty || cursor.count > 0) return cursor
+                cursor.close()
+                wasEmpty = true
+            }
+            delay(MountRetryMillis)
+        }
+    }
+
+    private fun queryIfMounted(): Cursor? = try {
+        contentResolver.query(audioUri, null, null, null, null)
+    } catch (e: IllegalArgumentException) {
+        // Android 10 and later throw "Volume external_primary not found" where older versions return null.
+        if (e.message?.startsWith("Volume ") != true) throw e
+        null
     }
 
     suspend fun findSong(id: String): Song? = withContext(ioDispatcher) {

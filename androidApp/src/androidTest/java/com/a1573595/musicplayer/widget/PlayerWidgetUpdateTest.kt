@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.replaceSongsForE2E
@@ -110,6 +111,22 @@ class PlayerWidgetUpdateTest {
         app.replaceSongsForE2E(null)
 
         addWidget()
+
+        waitUntilShown("$first, Play")
+        assertEquals(listOf(openApp, "$first, Play"), onMain { shown.distinct() })
+    }
+
+    @Test
+    fun updatedBeforeTheStorageIsMounted_asksToOpenTheApp_thenShowsTheFirstSong() {
+        val (first) = readTwoSongs()
+        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
+        app.replaceSongsForE2E(null)
+
+        instrumentation.beforeStorageIsMounted {
+            addWidget()
+            SystemClock.sleep(SettleMillis)
+            assertEquals(listOf(openApp), onMain { shown.distinct() })
+        }
 
         waitUntilShown("$first, Play")
         assertEquals(listOf(openApp, "$first, Play"), onMain { shown.distinct() })

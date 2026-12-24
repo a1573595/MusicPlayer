@@ -29,8 +29,10 @@ import androidx.test.runner.lifecycle.Stage
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.beforeStorageIsMounted
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitForActivity
@@ -38,6 +40,7 @@ import com.a1573595.musicplayer.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -49,6 +52,7 @@ private const val SearchInfo = "song_search_bar_info"
 private const val InfoProject = "song_search_bar_info_project"
 private const val InfoPrivacy = "song_search_bar_info_privacy"
 private const val SongList = "song_list"
+private const val Loading = "song_list_loading"
 private const val NoMatchMessage = "song_list_no_match_message"
 private const val MiniPlayer = "bottom_mini_player_content"
 private const val MiniPlayerPlayPause = "bottom_mini_player_play_pause.paused"
@@ -99,6 +103,21 @@ class SongListActivityTest {
         node(SearchInput).performTextReplacement("$song no match")
         waitForNode(NoMatchMessage)
         waitForNoNode(item(song))
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun openedBeforeTheStorageIsMounted_keepsLoading_thenShowsTheSongs() {
+        val song = insertSong("Song")
+        app.replaceSongsForE2E(null)
+
+        instrumentation.beforeStorageIsMounted {
+            activity = instrumentation.launchActivity(SongListActivity::class.java)
+            waitForNode(Loading)
+            SystemClock.sleep(1_500)
+            assertNull(state.songs)
+        }
+
+        waitForNode(item(song))
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
