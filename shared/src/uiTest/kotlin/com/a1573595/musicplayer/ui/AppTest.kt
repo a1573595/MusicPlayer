@@ -1,5 +1,6 @@
 package com.a1573595.musicplayer.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -110,6 +111,9 @@ internal fun Window(
     fontScale: Float = 1f,
     content: @Composable () -> Unit
 ) = BoxWithConstraints {
+    // Android 7 hands the focus to the first control when it is cleared. The app keeps a view there for that.
+    Box(Modifier.size(1.dp).focusable())
+
     val fit = minOf(1f, maxWidth / window.room.width, maxHeight / window.room.height)
     // Quarter steps, so that a size does not lose a fraction of a dp when it is rounded to pixels.
     val density = floor(LocalDensity.current.density * fit * 4) / 4

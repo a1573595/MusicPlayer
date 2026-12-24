@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.navigationevent.DirectNavigationEventInput
@@ -88,12 +87,12 @@ class SharedTransitionTest {
 
     @Test
     fun heldGesture_showsTheTitleOnce_andFullyOpaque() = gestureTest {
-        val opaque = strongestContrast(node(TestTags.TrackTitle).captureToImage())
+        val opaque = strongestContrast(node(TestTags.TrackTitle).image())
         startGesture(0f)
 
         for (progress in listOf(0.05f, 0.15f, 0.25f, 0.5f)) {
             progressGesture(progress)
-            val contrast = strongestContrast(node(TestTags.MiniPlayerTitle).captureToImage())
+            val contrast = strongestContrast(node(TestTags.MiniPlayerTitle).image())
             assertEquals(opaque, contrast, 0.02f, "at $progress")
         }
     }
@@ -183,7 +182,7 @@ class SharedTransitionTest {
         tags.map { node(it).fetchSemanticsNode().boundsInRoot }
 
     private fun ComposeUiTest.pixels(tag: String): IntArray =
-        node(tag).captureToImage().run { IntArray(width * height).also { readPixels(it) } }
+        node(tag).image().run { IntArray(width * height).also { readPixels(it) } }
 
     private fun assertAllBetween(start: List<Rect>, middle: List<Rect>, end: List<Rect>) {
         for (index in inPlayer.indices) {

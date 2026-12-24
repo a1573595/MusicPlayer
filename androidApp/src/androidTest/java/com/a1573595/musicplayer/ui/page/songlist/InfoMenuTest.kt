@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inspector.WindowInspector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
@@ -73,7 +72,13 @@ class InfoMenuTest {
         event.recycle()
     }
 
-    private fun isMenuOpen() = WindowInspector.getGlobalWindowViews().size > 1
+    /** WindowInspector needs Android 10. Toasts of earlier tests are windows of the app too before Android 11. */
+    private fun isMenuOpen(): Boolean {
+        val windowManager = Class.forName("android.view.WindowManagerGlobal")
+        val windows = windowManager.getMethod("getViewRootNames")
+            .invoke(windowManager.getMethod("getInstance").invoke(null)) as Array<*>
+        return windows.count { !"$it".startsWith("Toast/") } > 1
+    }
 
     private fun AccessibilityNodeInfo.find(identifier: String): Rect? {
         if (viewIdResourceName == identifier) return Rect().also(::getBoundsInScreen)

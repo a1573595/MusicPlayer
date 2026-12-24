@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
@@ -78,7 +77,7 @@ class VinylDiscTest {
 
     /** Read from the dark arc on the label, whose middle is at the bottom of a disc that has not turned. */
     private fun ComposeUiTest.drawnAngle(): Float {
-        val pixels = node(TestTags.SongListLoading).captureToImage().toPixelMap()
+        val pixels = node(TestTags.SongListLoading).image().toPixelMap()
         val center = pixels.width / 2f
         val arc = (0 until 360).map { it * PI / 180 }.filter {
             val x = (center + center * 0.25f * cos(it)).roundToInt()

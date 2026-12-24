@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.PatternMatcher
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -223,6 +225,7 @@ class SongListActivityTest {
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun onlyAReopenedApp_readsTheSongsAgain_unlessASongIsPlaying() {
+        val songsOfTheDevice = songNames()
         val first = insertSong("First")
         val second = insertSong("Second")
         val third = insertSong("Third", durationSeconds = 60)
@@ -231,44 +234,39 @@ class SongListActivityTest {
         delete(first)
         recreate()
         waitForNode(MiniPlayer)
-        assertEquals(listOf(first, second, third), songNames())
+        assertEquals(songsOfTheDevice + listOf(first, second, third), songNames())
 
         leave()
         open()
-        assertEquals(listOf(second, third), songNames())
+        assertEquals(songsOfTheDevice + listOf(second, third), songNames())
 
         tapSong(third)
         waitUntil("$third to play") { state.isPlaying }
         leave()
         delete(second)
         open()
-        assertEquals(listOf(second, third), songNames())
+        assertEquals(songsOfTheDevice + listOf(second, third), songNames())
         assertTrue(state.isPlaying)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun infoMenu_opensTheProjectPageAndThePrivacyPolicyInTheBrowser() {
         insertSong("Song")
-        val browser = FakeBrowser()
-        instrumentation.addMonitor(browser)
+        val project = takePagesOf("//github.com/a1573595/MusicPlayer")
+        val privacy = takePagesOf("//github.com/a1573595/MusicPlayer/blob/master/PRIVACY.md")
+        val others = takePagesOf(null)
         open()
 
-        for (tag in listOf(InfoProject, InfoPrivacy)) {
+        for ((tag, opened) in listOf(InfoProject to listOf(1, 0, 0), InfoPrivacy to listOf(1, 1, 0))) {
             node(SearchInfo).performClick()
             waitForNode(tag)
             advance(500)
             node(tag).performClick()
             waitForNoNode(tag)
+            assertEquals(opened, listOf(project, privacy, others).map { it.hits })
         }
 
-        instrumentation.removeMonitor(browser)
-        assertEquals(
-            listOf(
-                "https://github.com/a1573595/MusicPlayer",
-                "https://github.com/a1573595/MusicPlayer/blob/master/PRIVACY.md"
-            ),
-            browser.urls
-        )
+        listOf(project, privacy, others).forEach(instrumentation::removeMonitor)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -507,16 +505,16 @@ class SongListActivityTest {
         assertOnList()
     }
 
-    /** Takes the pages that would open in the browser. */
-    private class FakeBrowser : Instrumentation.ActivityMonitor() {
-        val urls = mutableListOf<String?>()
-
-        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
-            if (intent.action != Intent.ACTION_VIEW) return null
-
-            urls += intent.dataString
-            return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+    /**
+     * Takes the page that would open in the browser: the one at [address], or any other for null. The monitor that was
+     * added first wins. A monitor that reads the intent itself needs Android 8.
+     */
+    private fun takePagesOf(address: String?): Instrumentation.ActivityMonitor {
+        val filter = IntentFilter(Intent.ACTION_VIEW).apply {
+            addDataScheme("https")
+            if (address != null) addDataSchemeSpecificPart(address, PatternMatcher.PATTERN_LITERAL)
         }
+        return instrumentation.addMonitor(filter, null, true)
     }
 
     private fun insertSong(name: String, durationSeconds: Int = 1): String {
