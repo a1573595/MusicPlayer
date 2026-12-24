@@ -136,6 +136,20 @@ class PlayerWidgetUpdateTest {
         assertEquals(listOf(openApp, "$first, $play"), onMain { shown.distinct() })
     }
 
+    @Test
+    fun notifiedOfASongBeforeTheSongsAreRead_asksToOpenTheApp_thenShowsTheFirstSong() {
+        val (first) = readTwoSongs()
+        app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
+        app.replaceSongsForE2E(null)
+        app.contentResolver.notifyChange(audioFiles.last().uri, null)
+        SystemClock.sleep(SettleMillis)
+
+        addWidget()
+
+        waitUntilShown("$first, $play")
+        assertEquals(listOf(openApp, "$first, $play"), onMain { shown.distinct() })
+    }
+
     private fun readTwoSongs(): List<String> {
         val titles = listOf("First", "Second").map { name ->
             TestAudioFile.insert(app, "$name ${System.currentTimeMillis()}", durationSeconds = 60)

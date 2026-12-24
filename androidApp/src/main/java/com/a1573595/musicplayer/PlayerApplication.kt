@@ -24,11 +24,16 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 class PlayerApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val songRepository by lazy { MediaStoreSongRepository(this) }
+
+    /** Android notifies of a file again once it has scanned it, so the last notification has to be read last. */
+    private val newSongs = Mutex()
 
     val serviceWanted = MutableStateFlow(false)
 
@@ -84,9 +89,12 @@ class PlayerApplication : Application() {
 
     private fun addNewSong(id: String) {
         scope.launch {
-            val song = songRepository.findSong(id) ?: return@launch
-            if (player.addIfAbsent(song)) {
-                showToast(R.string.found_new_song)
+            newSongs.withLock {
+                player.state.first { it.songs != null && !it.isLoading }
+                val song = songRepository.findSong(id) ?: return@launch
+                if (player.addIfAbsent(song)) {
+                    showToast(R.string.found_new_song)
+                }
             }
         }
     }
