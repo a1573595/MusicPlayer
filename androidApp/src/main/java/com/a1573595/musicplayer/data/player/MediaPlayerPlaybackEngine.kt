@@ -89,10 +89,12 @@ class MediaPlayerPlaybackEngine(
 
     override fun pause() {
         if (state == State.PLAYING) {
-            resumePositionMs = mediaPlayer.currentPosition
-
             if (mediaPlayer.isPlaying) {
+                resumePositionMs = mediaPlayer.currentPosition
                 mediaPlayer.pause()
+            } else {
+                // At the end of the song, currentPosition goes back to where the last seek went.
+                resumePositionMs = mediaPlayer.duration
             }
 
             state = State.PAUSED
