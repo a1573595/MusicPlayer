@@ -349,6 +349,9 @@ final class PlaybackTests: XCTestCase {
     }
 
     private func loadSongs(_ names: [String]) async throws {
+        #if !targetEnvironment(simulator)
+        try XCTSkipIf(true, "Deletes every file in the Documents folder, so it only runs on a simulator")
+        #endif
         player.pause()
         for file in try FileManager.default.contentsOfDirectory(at: documents, includingPropertiesForKeys: nil) {
             try FileManager.default.removeItem(at: file)

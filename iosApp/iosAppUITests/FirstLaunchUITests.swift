@@ -37,7 +37,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    func testGrantedPermission_readsTheSongs() {
+    func testGrantedPermission_showsTheEmptyMessage() {
         assertQuestionIsShownOverTheEmptyScreen()
 
         musicPermissionAlert.buttons.element(boundBy: 1).tap()
