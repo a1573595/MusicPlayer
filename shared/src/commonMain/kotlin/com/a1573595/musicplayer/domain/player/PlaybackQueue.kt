@@ -74,11 +74,6 @@ class PlaybackQueue(
         return play(if (isRandom) randomIndex(items.indices) else currentIndex - 1)
     }
 
-    fun complete(): Song? {
-        if (items.isEmpty()) return null
-        return if (isRepeat) play(currentIndex) else next()
-    }
-
     private fun normalizeIndex(index: Int): Int {
         if (items.isEmpty()) return 0
         return when {

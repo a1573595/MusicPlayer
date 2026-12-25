@@ -39,14 +39,6 @@ class PlaybackQueueTest {
     }
 
     @Test
-    fun complete_replaysCurrentSongWhenRepeatIsEnabled() {
-        val queue = PlaybackQueue(songs = songs, currentIndex = 1, isRepeat = true)
-
-        assertEquals(songs[1], queue.complete())
-        assertEquals(1, queue.currentIndex)
-    }
-
-    @Test
     fun randomNext_usesInjectedRandomIndex() {
         val queue = PlaybackQueue(
             songs = songs,

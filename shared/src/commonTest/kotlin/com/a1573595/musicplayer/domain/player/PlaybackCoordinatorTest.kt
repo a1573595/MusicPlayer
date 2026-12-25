@@ -104,6 +104,30 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
+    fun skip_whenRandomPicksTheSameSong_startsItFromTheBeginning() = skipsRestartTheSong {
+        PlaybackQueue(songs = songs, currentIndex = 1, isRandom = true, randomIndex = { 1 })
+    }
+
+    @Test
+    fun skip_withOnlyOneSong_startsItFromTheBeginning() = skipsRestartTheSong {
+        PlaybackQueue(songs = songs.take(1))
+    }
+
+    private fun skipsRestartTheSong(createQueue: () -> PlaybackQueue) {
+        for (skip in listOf(PlaybackCoordinator::skipToNext, PlaybackCoordinator::skipToPrevious)) {
+            val engine = FakePlaybackEngine(progress = 12)
+            val coordinator = createCoordinator(queue = createQueue(), engine = engine)
+            val song = coordinator.state.value.currentSong
+
+            skip(coordinator)
+
+            assertEquals(song, coordinator.state.value.currentSong)
+            assertEquals(0, engine.progress, skip.name)
+            assertEquals(1, engine.playCalls)
+        }
+    }
+
+    @Test
     fun seekTo_whenPlayingDelegatesToEngine() {
         val engine = FakePlaybackEngine()
         val coordinator = createCoordinator(

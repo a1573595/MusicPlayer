@@ -31,7 +31,16 @@ class PlaybackCoordinator(
 
     fun progress(): Int = engine.progress
 
-    fun play(position: Int = queue.currentIndex) = playFrom { queue.play(position) }
+    fun play(position: Int = queue.currentIndex) {
+        val previousIndex = queue.currentIndex
+        queue.play(position)
+
+        if (queue.currentIndex != previousIndex) {
+            engine.progress = 0
+        }
+
+        playCurrentSong()
+    }
 
     fun pause() {
         isPlaying = false
@@ -52,9 +61,9 @@ class PlaybackCoordinator(
         }
     }
 
-    fun skipToNext() = playFrom { queue.next() }
+    fun skipToNext() = skip { queue.next() }
 
-    fun skipToPrevious() = playFrom { queue.previous() }
+    fun skipToPrevious() = skip { queue.previous() }
 
     fun toggleRepeat() {
         queue.isRepeat = !queue.isRepeat
@@ -130,14 +139,9 @@ class PlaybackCoordinator(
         publishState()
     }
 
-    private fun playFrom(select: () -> Unit) {
-        val previousIndex = queue.currentIndex
+    private fun skip(select: () -> Unit) {
         select()
-
-        if (queue.currentIndex != previousIndex) {
-            engine.progress = 0
-        }
-
+        engine.progress = 0
         playCurrentSong()
     }
 
