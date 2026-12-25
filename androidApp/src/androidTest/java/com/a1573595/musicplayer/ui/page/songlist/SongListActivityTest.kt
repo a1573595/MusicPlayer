@@ -19,7 +19,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.ViewCompat
@@ -42,10 +42,13 @@ import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitForActivity
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,9 +98,12 @@ class SongListActivityTest {
 
     @After
     fun tearDown() {
-        onMain { activity.finish() }
-        audioFiles.forEach { it.delete() }
-        app.stopPlayerServiceForE2E()
+        try {
+            if (::activity.isInitialized) onMain { activity.finish() }
+            app.stopPlayerServiceForE2E()
+        } finally {
+            audioFiles.forEach { it.delete() }
+        }
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -115,7 +121,8 @@ class SongListActivityTest {
         waitForNoNode(item(song))
     }
 
-    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    /** Without a timeout: JUnit would clean up while the test still runs and the storage is not back. */
+    @Test
     fun openedBeforeTheStorageIsMounted_keepsLoading_thenShowsTheSongs() {
         val song = insertSong("Song")
         app.replaceSongsForE2E(null)
@@ -127,7 +134,7 @@ class SongListActivityTest {
             assertNull(state.songs)
         }
 
-        waitForNode(item(song))
+        scrollTo(song)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -174,6 +181,9 @@ class SongListActivityTest {
         assertOnList()
         assertFalse(activity.isFinishing)
         node(SearchInput).assertIsNotFocused()
+
+        pressBack()
+        assertFalse("the second press was not ignored", activity.isFinishing)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -291,24 +301,23 @@ class SongListActivityTest {
         val newSong = insertSong("New")
         open()
         SystemClock.sleep(1_500)
-        val newSongs = app.newSongsLockForE2E()
 
-        val songs = runBlocking {
-            newSongs.lock()
+        val songs = withNewSongsLock { newSongs, (start, first) ->
+            newSongs.lock(start)
             forget(cardSong, newSong)
             instrumentation.notifyOfAllSongs()
             SystemClock.sleep(1_000)
-            val firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
+            val firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock(first) }
             instrumentation.notifyOfAllSongs()
             app.contentResolver.notifyChange(audioFiles.last().uri, null)
             SystemClock.sleep(1_000)
-            newSongs.unlock()
+            newSongs.unlock(start)
 
             firstReading.join()
             waitForTheList()
             songNames().also {
                 forget(cardSong, newSong)
-                newSongs.unlock()
+                newSongs.unlock(first)
             }
         }
 
@@ -319,35 +328,35 @@ class SongListActivityTest {
         waitUntil("the song of the card") { cardSong in songNames() }
     }
 
-    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    /** Without a timeout, for the same reason as [openedBeforeTheStorageIsMounted_keepsLoading_thenShowsTheSongs]. */
+    @Test
     fun notifiedOfAllSongsWhileTheyAreRead_readsThemAgain() {
         val song = insertSong("Card")
         open()
         SystemClock.sleep(1_500)
-        val newSongs = app.newSongsLockForE2E()
 
-        val songs = runBlocking {
+        val songs = withNewSongsLock { newSongs, (start, first, second) ->
             lateinit var firstReading: Job
             lateinit var secondReading: Job
-            newSongs.lock()
+            newSongs.lock(start)
             instrumentation.beforeStorageIsMounted {
                 instrumentation.notifyOfAllSongs()
                 SystemClock.sleep(1_000)
-                firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
-                newSongs.unlock()
+                firstReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock(first) }
+                newSongs.unlock(start)
                 SystemClock.sleep(1_000)
                 instrumentation.notifyOfAllSongs()
                 SystemClock.sleep(1_000)
-                secondReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock() }
+                secondReading = launch(start = CoroutineStart.UNDISPATCHED) { newSongs.lock(second) }
             }
 
             firstReading.join()
             waitForTheList()
             forget(song)
-            newSongs.unlock()
+            newSongs.unlock(first)
             secondReading.join()
             waitForTheList()
-            songNames().also { newSongs.unlock() }
+            songNames().also { newSongs.unlock(second) }
         }
 
         assertTrue(song in songs)
@@ -403,13 +412,13 @@ class SongListActivityTest {
         node(SearchInput).performTextInput(song)
         waitForKeyboard()
 
-        tapSong(song)
+        tapSong(song, index = 0)
         assertKeyboardStaysClosed()
 
         node(SearchInput).performClick()
         waitForKeyboard()
         pressBack()
-        tapSong(song)
+        tapSong(song, index = 0)
         assertKeyboardStaysClosed()
         node(SearchInput).assertIsNotFocused().assertTextContains(song)
     }
@@ -466,6 +475,7 @@ class SongListActivityTest {
 
         val window = activity.window.decorView
         val (width, height) = window.width to window.height
+        val sizeBefore = instrumentation.shell("wm size").substringAfter("Override size: ", "reset").trim()
         try {
             instrumentation.shell("wm size ${width}x${height * 9 / 10}")
             waitForWindow { it < height }
@@ -473,7 +483,7 @@ class SongListActivityTest {
             assertKeyboardStaysClosed()
             node(SearchInput).assertIsNotFocused().assertTextContains(song)
         } finally {
-            instrumentation.shell("wm size reset")
+            instrumentation.shell("wm size $sizeBefore")
             waitForWindow { it == height }
         }
     }
@@ -640,6 +650,18 @@ class SongListActivityTest {
     private fun forget(vararg names: String) =
         app.replaceSongsForE2E(state.songs.orEmpty().filter { it.name !in names })
 
+    /** The app takes the lock too, so [action] uses a name for each hold, and only those are let go when it fails. */
+    private fun <T> withNewSongsLock(action: suspend CoroutineScope.(Mutex, holds: List<Any>) -> T): T {
+        val newSongs = app.newSongsLockForE2E()
+        val holds = List(3) { Any() }
+
+        return try {
+            runBlocking { withTimeout(E2E_TEST_TIMEOUT_MILLIS) { action(newSongs, holds) } }
+        } finally {
+            holds.filter(newSongs::holdsLock).forEach(newSongs::unlock)
+        }
+    }
+
     private fun waitForTheList() = waitUntil("the list to be read") { !state.isLoading }
 
     private fun songNames() = state.songs.orEmpty().map { it.name }
@@ -673,9 +695,16 @@ class SongListActivityTest {
         hasHeight(activity.window.decorView.height)
     }
 
-    private fun tapSong(name: String) {
+    /** By index: while the clock stands still, performScrollToNode never ends for a row that is not in full view. */
+    private fun scrollTo(name: String, index: Int? = null) {
         waitForNode(SongList)
-        node(SongList).performScrollToNode(hasTestTag(item(name)))
+        node(SongList).performScrollToIndex(index ?: songNames().indexOf(name))
+        waitForNode(item(name))
+    }
+
+    /** Give the [index] when a search leaves songs out. */
+    private fun tapSong(name: String, index: Int? = null) {
+        scrollTo(name, index)
         advance(100)
         node(item(name)).performClick()
         advance(500)

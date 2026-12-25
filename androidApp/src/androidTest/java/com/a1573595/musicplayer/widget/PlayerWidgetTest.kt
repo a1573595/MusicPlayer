@@ -27,6 +27,8 @@ import com.a1573595.musicplayer.domain.player.PlaybackState
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.mountStorage
+import com.a1573595.musicplayer.onMain
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -64,13 +66,17 @@ class PlayerWidgetTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.mountStorage()
         stopPlaying()
     }
 
     @After
     fun tearDown() {
-        stopPlaying()
-        audioFiles.forEach { it.delete() }
+        try {
+            stopPlaying()
+        } finally {
+            audioFiles.forEach { it.delete() }
+        }
     }
 
     @Test
@@ -131,12 +137,18 @@ class PlayerWidgetTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
     @Test
     fun lowSizeWithRoomForTwoLines_showsAShortTitleWhole() {
+        // The narrowest widget that shows it without an ellipsis, in the normal font and in a larger one.
+        val widths = mapOf("琥珀色的月台" to (181 to 212), "Typography Quay" to (212 to 279))
+
         for (size in listOf(Size(181, 91), Size(212, 92), Size(279, 92), Size(378, 92))) {
             for (fontScale in listOf(1f, 1.3f, 1.5f, 2f)) {
                 assertLayout("stack", size, fontScale)
-                for (name in listOf("琥珀色的月台", "Typography Quay")) {
+                for ((name, width) in widths) {
                     val widget = render(size, stateOf(song.copy(name = name)), fontScale)
                     assertTrue("$name at $size and $fontScale is cut or covered", widget.showsTheWholeTitle())
+                    if (size.width >= if (fontScale == 1f) width.first else width.second) {
+                        assertNoEllipsis("$name at $size and $fontScale", widget)
+                    }
                 }
             }
             for (name in listOf("琥珀色的月台", "Amber Platform", "E2E Charlie")) {
@@ -163,6 +175,7 @@ class PlayerWidgetTest {
             assertLayout("stack", size, fontScale)
             val widget = render(size, stateOf(song.copy(name = "琥珀 Groovy 月台")), fontScale)
             assertTrue("$size at $fontScale is cut or covered", widget.showsTheWholeTitle())
+            if (size != Size(212, 92)) assertNoEllipsis("$size at $fontScale", widget)
         }
     }
 
@@ -173,6 +186,7 @@ class PlayerWidgetTest {
             for (fontScale in listOf(1f, 1.3f, 2f)) {
                 val preview = render(size, RemoteViews(app.packageName, R.layout.widget_preview), fontScale)
                 assertTrue("$size at $fontScale is cut or covered", preview.showsTheWholeTitle())
+                assertNoEllipsis("$size at $fontScale", preview)
             }
         }
     }
@@ -206,6 +220,9 @@ class PlayerWidgetTest {
                 for (name in listOf("Hangouts Message", "Typography Quay", "琥珀色的月台")) {
                     val widget = render(size, stateOf(song.copy(name = name)), fontScale, isPortrait = true)
                     assertTrue("$name at $size and $fontScale is cut or covered", widget.showsTheWholeTitle())
+                    if (size.width > 225 || fontScale == 1f || name != "Hangouts Message") {
+                        assertNoEllipsis("$name at $size and $fontScale", widget)
+                    }
                 }
             }
         }
@@ -415,7 +432,7 @@ class PlayerWidgetTest {
         return layout.getLineBaseline(line) + ink.bottom <= height
     }
 
-    /** Compares the widget with one whose title is drawn last and without any clipping. */
+    /** Compares it with one whose title is drawn last and without any clipping. It does not notice an ellipsis. */
     private fun View.showsTheWholeTitle(): Boolean = onMain {
         val shown = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         draw(Canvas(shown))
@@ -433,6 +450,12 @@ class PlayerWidgetTest {
         title.layout.draw(canvas)
 
         shown.sameAs(whole)
+    }
+
+    private fun assertNoEllipsis(name: String, widget: View) {
+        val layout = widget.title.layout
+
+        assertEquals("$name ends with an ellipsis", 0, layout.getEllipsisCount(layout.lineCount - 1))
     }
 
     private fun View.describe(): String {
@@ -526,11 +549,5 @@ class PlayerWidgetTest {
     private fun stopPlaying() {
         app.stopPlayerServiceForE2E()
         waitUntil("the service to stop") { serviceRecord().isEmpty() }
-    }
-
-    private fun <T> onMain(action: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(action) }
-        return checkNotNull(result).getOrThrow()
     }
 }

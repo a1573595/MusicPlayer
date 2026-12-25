@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
 
 const val E2E_WAIT_TIMEOUT_MILLIS = 10_000L
 const val E2E_TEST_TIMEOUT_MILLIS = 30_000L
@@ -25,6 +26,13 @@ fun waitUntil(
     } while (SystemClock.elapsedRealtime() < deadline)
 
     throw AssertionError("Timed out waiting for $description")
+}
+
+/** Throws what [action] throws. On the main thread itself that would end the whole run. */
+fun <T> onMain(action: () -> T): T {
+    var result: Result<T>? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(action) }
+    return checkNotNull(result).getOrThrow()
 }
 
 fun <T : Activity> Instrumentation.waitForActivity(activityClass: Class<T>, trigger: () -> Unit): T {

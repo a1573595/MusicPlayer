@@ -18,6 +18,7 @@ import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
+import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.waitUntil
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,7 @@ class MediaStoreSongRepositoryTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.mountStorage()
         audioFile = TestAudioFile.insert(context, "Song")
     }
 
@@ -165,7 +167,8 @@ class MediaStoreSongRepositoryTest {
     @Test
     fun songWithAVeryLongTitle_isRead() {
         val title = "Amber Platform ".repeat(40_000).trim()
-        val file = File(context.getExternalFilesDir(null), "LongTitle.mp3").apply { writeBytes(silentMp3(title)) }
+        val file = File(context.getExternalFilesDir(null), "LongTitle_${System.currentTimeMillis()}.mp3")
+            .apply { writeBytes(silentMp3(title)) }
         val path = "/sdcard/Music/${file.name}"
         val scan = "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$path"
 

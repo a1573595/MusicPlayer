@@ -26,8 +26,7 @@ class TestAudioFile private constructor(
     companion object {
         fun insert(
             context: Context,
-            title: String = "E2E Test Song",
-            artist: String = "E2E Test Artist",
+            title: String,
             durationSeconds: Int = 1,
             content: ByteArray = silentWav(durationSeconds)
         ): TestAudioFile {
@@ -39,7 +38,7 @@ class TestAudioFile private constructor(
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
                 put(MediaStore.Audio.Media.TITLE, title)
-                put(MediaStore.Audio.Media.ARTIST, artist)
+                put(MediaStore.Audio.Media.ARTIST, "E2E Test Artist")
                 put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
                 put(MediaStore.Audio.Media.IS_MUSIC, 1)
                 put(MediaStore.Audio.Media.DURATION, durationSeconds * 1000L)

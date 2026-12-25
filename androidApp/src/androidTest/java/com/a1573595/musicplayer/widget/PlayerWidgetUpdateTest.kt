@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.a1573595.musicplayer.E2E_WAIT_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
@@ -21,12 +22,14 @@ import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.newSongsLockForE2E
 import com.a1573595.musicplayer.notifyOfAllSongs
+import com.a1573595.musicplayer.onMain
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.shell
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.waitUntil
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -61,15 +64,18 @@ class PlayerWidgetUpdateTest {
 
     @After
     fun tearDown() {
-        onMain { host.deleteHost() }
-        instrumentation.shell("appwidget revokebind --package ${app.packageName} --user 0")
-        audioFiles.forEach { it.delete() }
-        app.stopPlayerServiceForE2E()
+        try {
+            app.stopPlayerServiceForE2E()
+        } finally {
+            audioFiles.forEach { it.delete() }
+            onMain { host.deleteHost() }
+            instrumentation.shell("appwidget revokebind --package ${app.packageName} --user 0")
+        }
     }
 
     @Test
     fun playPauseSkipAndEmptyList_changeTheWidget() {
-        val (first, second) = readTwoSongs()
+        val (first, second) = listOnlyOurSongs()
         addWidget()
         waitUntilShown("$first, $play")
 
@@ -101,7 +107,7 @@ class PlayerWidgetUpdateTest {
     /** New views would lose a tap that is under way. */
     @Test
     fun update_keepsTheViews() {
-        val (first) = readTwoSongs()
+        val (first) = listOnlyOurSongs()
         val widget = addWidget()
         waitUntilShown("$first, $play")
         val before = onMain { widget.findViewById<View>(R.id.widget_title) }
@@ -180,10 +186,24 @@ class PlayerWidgetUpdateTest {
         return songs.map { it.name }
     }
 
+    /** The songs of the device can be too short for a test that plays, and belong to the user. */
+    private fun listOnlyOurSongs(): List<String> {
+        readTwoSongs()
+        SystemClock.sleep(SettleMillis)
+        val titles = audioFiles.map { it.title }
+        val songs = app.player.state.value.songs.orEmpty().filter { it.name in titles }
+        app.replaceSongsForE2E(songs)
+        return songs.map { it.name }
+    }
+
     /** Without the lock, a new song that the app is adding could end up in the list that it has not read yet. */
     private fun forgetSongs() {
         app.replaceSongsForE2E(listOf(Song("other", "Other", "Artist", 1_000)))
-        runBlocking { app.newSongsLockForE2E().withLock { app.replaceSongsForE2E(null) } }
+        runBlocking {
+            withTimeout(E2E_WAIT_TIMEOUT_MILLIS) {
+                app.newSongsLockForE2E().withLock { app.replaceSongsForE2E(null) }
+            }
+        }
     }
 
     private fun isRead(title: String) = app.player.state.value.songs.orEmpty().any { it.name == title }
@@ -198,12 +218,6 @@ class PlayerWidgetUpdateTest {
 
     private fun waitUntilShown(content: String) =
         waitUntil("the widget to show $content") { onMain { shown.lastOrNull() } == content }
-
-    private fun <T> onMain(action: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(action) }
-        return checkNotNull(result).getOrThrow()
-    }
 }
 
 private class RecordingHost(context: Context, private val onShow: (String) -> Unit) : AppWidgetHost(context, HostId) {
