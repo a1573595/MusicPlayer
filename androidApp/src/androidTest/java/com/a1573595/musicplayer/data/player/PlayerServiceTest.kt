@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
@@ -22,6 +23,7 @@ import com.a1573595.musicplayer.domain.player.WidgetCommand
 import com.a1573595.musicplayer.domain.song.Song
 import com.a1573595.musicplayer.grantE2EPermissions
 import com.a1573595.musicplayer.launchActivity
+import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.newSongsLockForE2E
 import com.a1573595.musicplayer.notifyOfAllSongs
 import com.a1573595.musicplayer.replaceSongsForE2E
@@ -53,15 +55,19 @@ class PlayerServiceTest {
     @Before
     fun setUp() {
         instrumentation.grantE2EPermissions()
+        instrumentation.mountStorage()
         app.stopPlayerServiceForE2E()
         waitUntil("the previous service to stop") { serviceRecord().isEmpty() }
     }
 
     @After
     fun tearDown() {
-        onMain { activity.finish() }
-        app.stopPlayerServiceForE2E()
-        audioFiles.forEach { it.delete() }
+        try {
+            if (::activity.isInitialized) onMain { activity.finish() }
+            app.stopPlayerServiceForE2E()
+        } finally {
+            audioFiles.forEach { it.delete() }
+        }
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -102,13 +108,15 @@ class PlayerServiceTest {
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun songCompletedInBackground_playsNextWithoutRestartingService() {
-        val first = insertSong("First", durationSeconds = 4)
+        val first = insertSong("First", durationSeconds = 8)
         val second = insertSong("Second", durationSeconds = 60)
         openSongList()
         onMain { play(first) }
         waitUntilPlaying(first)
 
         instrumentation.uiAutomation.performGlobalAction(GLOBAL_ACTION_HOME)
+        waitUntil("the app to stop") { !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+        assertEquals(first.id, state.currentSong?.id)
 
         waitUntilPlaying(second)
         assertTrue(serviceRecord().contains("isForeground=true"))
@@ -117,11 +125,11 @@ class PlayerServiceTest {
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun pause_justBeforeTheSongEnds_staysPaused_thenPlaysOnIntoTheNextSong() {
-        val song = insertSong("Ending", durationSeconds = 5)
+        val song = insertSong("Ending", durationSeconds = ENDING_SECONDS)
         val next = insertSong("Next", durationSeconds = 60)
         openSongList()
 
-        pauseWhen(song, "the last half second") { it.currentPosition >= it.duration - 500 }
+        pauseWhen(song, "the last fifth of a second") { it.currentPosition >= it.duration - 200 }
 
         assertStaysPaused(song)
         onMain {
@@ -133,7 +141,7 @@ class PlayerServiceTest {
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun pause_asTheSongEnds_staysPaused_thenPlaysFromWhereTheUserSeeks() {
-        val song = insertSong("Ending", durationSeconds = 5)
+        val song = insertSong("Ending", durationSeconds = ENDING_SECONDS)
         insertSong("Next", durationSeconds = 60)
         openSongList()
 
@@ -147,7 +155,7 @@ class PlayerServiceTest {
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun pause_asTheRepeatedSongEnds_staysPaused_thenRepeatsIt() {
-        val song = insertSong("Ending", durationSeconds = 5)
+        val song = insertSong("Ending", durationSeconds = ENDING_SECONDS)
         insertSong("Next", durationSeconds = 60)
         openSongList()
         onMain { app.player.toggleRepeat() }
@@ -500,6 +508,7 @@ class PlayerServiceTest {
         waitUntilPlaying(song)
 
         onMain {
+            app.player.seekTo(ENDING_SECONDS - 2)
             waitUntil(moment) { condition(mediaPlayer) }
             app.player.pause()
         }
@@ -513,7 +522,7 @@ class PlayerServiceTest {
         assertEquals(song.id, state.currentSong?.id)
         assertEquals(song.name, notificationTitle())
         assertEquals(progress, app.player.progress())
-        assertTrue(progress <= song.duration / 1000)
+        assertTrue("stopped at $progress s", progress in ENDING_SECONDS - 1..ENDING_SECONDS)
     }
 
     private fun waitUntilPlaying(song: Song) {
@@ -537,6 +546,7 @@ class PlayerServiceTest {
 
     private companion object {
         const val SETTLE_MILLIS = 1_000L
+        const val ENDING_SECONDS = 20
         const val TOAST_MILLIS = 4_000L
 
         /** Android shows one message at a time, and every inserted song brings one of its own. */
