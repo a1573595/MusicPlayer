@@ -116,7 +116,7 @@ class PlaybackCoordinator(
 
     fun onEngineEvent(event: EngineEvent) {
         // Then it was the song before that ended, and the next one is being searched for already.
-        if (isSearching && (event == EngineEvent.Completed || event == EngineEvent.Failed)) return
+        if (isSearching && event in listOf(EngineEvent.Completed, EngineEvent.Stopped, EngineEvent.Failed)) return
 
         when (event) {
             EngineEvent.Completed -> {
@@ -171,6 +171,7 @@ class PlaybackCoordinator(
     /** Decides at once in most cases. When many songs cannot be opened, it goes on in [searchJob]. */
     private fun playCurrentSong() {
         if (stopSearch()) engine.progress = 0
+        isSearchPaused = false
         if (playFirstOfNextSongs()) return
 
         // Android only lets the app start its service now, because it can be in the background when a song is found.

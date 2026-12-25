@@ -74,8 +74,10 @@ internal class AvPlayerPlaybackEngine(
 
     override fun open(song: Song): Boolean {
         openedItem = urlOf(song)?.takeIf(::canPlay)?.let { AVPlayerItem(it) }
+        if (openedItem == null) return false
+
         this.song = song
-        return openedItem != null
+        return true
     }
 
     override fun play(): Boolean {

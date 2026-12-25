@@ -5,6 +5,8 @@ import com.a1573595.musicplayer.data.song.ImportedSongFiles
 import com.a1573595.musicplayer.domain.song.Song
 import kotlinx.coroutines.MainScope
 import platform.Foundation.NSURL
+import platform.MediaPlayer.MPMediaItemPropertyTitle
+import platform.MediaPlayer.MPNowPlayingInfoCenter
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,6 +46,17 @@ class AvPlayerPlaybackEngineTest {
     }
 
     @Test
+    fun songThatDoesNotOpen_isNotShownAsPlaying() {
+        folder.addSong("a.mp3")
+        engine.open(song("file:a.mp3", name = "A"))
+        engine.open(song("file:missing.mp3", name = "Missing"))
+
+        engine.seekTo(1)
+
+        assertEquals("A", MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.get(MPMediaItemPropertyTitle))
+    }
+
+    @Test
     fun playWithoutAnOpenedSong_isRefused() {
         assertFalse(engine.play())
     }
@@ -55,5 +68,5 @@ class AvPlayerPlaybackEngineTest {
         assertEquals(12, engine.progress)
     }
 
-    private fun song(id: String) = Song(id, "name", "author", 1_000L)
+    private fun song(id: String, name: String = "name") = Song(id, name, "author", 1_000L)
 }

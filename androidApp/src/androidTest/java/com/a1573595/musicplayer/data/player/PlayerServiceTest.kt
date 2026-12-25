@@ -430,6 +430,27 @@ class PlayerServiceTest {
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetPlay_afterSwipingTheAppAwayWhileSongsCannotBeOpened_playsInTheForegroundService() {
+        val song = insertSong("Openable", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(unopenableSongs(3_000) + song)
+        onMain { app.player.play(position = 0) }
+        swipeTheAppAway()
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+        val shown = checkNotNull(state.currentSong)
+        assertTrue("All songs were tried before the app was closed", shown.id != song.id)
+
+        onMain { startFromWidget(WidgetCommand.Play, shown) }
+
+        waitUntilPlaying(song)
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertTrue(state.isPlaying)
+        assertTrue(app.serviceWanted.value)
+        assertTrue(serviceRecord().contains("isForeground=true"))
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun widgetPlay_inTheBackground_whenManySongsCannotBeOpened_playsTheNextOneInTheForegroundService() {
         val song = insertSong("Openable", durationSeconds = 60)
         openSongList()

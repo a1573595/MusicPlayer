@@ -155,26 +155,39 @@ class ManyUnopenableSongsTest {
 
     @Test
     fun songThatStillPlays_canEndWithoutChangingTheResult() {
-        for (event in listOf(EngineEvent.Completed, EngineEvent.Failed)) playerTest {
+        for (event in listOf(EngineEvent.Completed, EngineEvent.Failed, EngineEvent.Stopped)) playerTest {
             player.play()
             whileSearching { player.skipToNext() to { player.onEngineEvent(event) } }
 
             assertEquals(listOf(songs.first(), songs.last()), player.state.value.songs, "$event")
             assertEquals(songs.last(), player.state.value.currentSong, "$event")
+            assertTrue(player.state.value.isPlaying, "$event")
             assertEquals(2, engine.playCalls, "$event")
         }
     }
 
     @Test
-    fun pauseBySystem_endsTheSearch() {
-        for (event in listOf(EngineEvent.Paused, EngineEvent.Stopped)) playerTest {
-            player.play()
-            whileSearching { player.skipToNext() to { player.onEngineEvent(event) } }
+    fun songThatStillPlays_canEnd_andNoOtherIsFound() {
+        listOf(EngineEvent.Completed, EngineEvent.Failed, EngineEvent.Stopped).forEachIndexed { index, event ->
+            playerTest {
+                player.play()
+                engine.missingSongIds = unopenableIds + setOf("0", "1999")
+                whileSearching { player.skipToNext() to { player.onEngineEvent(event) } }
 
-            assertFalse(player.state.value.isPlaying, "$event")
-            assertEquals(1, engine.playCalls, "$event")
-            assertEquals(0, engine.progress, "$event")
+                assertEquals(PlaybackState(songs = emptyList()), player.state.value, "$event")
+                assertEquals(index + 1, callbacks.unavailableCalls, "$event")
+            }
         }
+    }
+
+    @Test
+    fun pauseBySystem_endsTheSearch() = playerTest {
+        player.play()
+        whileSearching { player.skipToNext() to { player.onEngineEvent(EngineEvent.Paused) } }
+
+        assertFalse(player.state.value.isPlaying)
+        assertEquals(1, engine.playCalls)
+        assertEquals(0, engine.progress)
     }
 
     @Test
@@ -231,13 +244,32 @@ class ManyUnopenableSongsTest {
     }
 
     @Test
+    fun widgetCommand_afterAPausedSearch_returnsOnceItsOwnSongPlays() = playerTest(currentIndex = 1) {
+        startsAfterASecond()
+        whileSearching { player.play() to { player.pause() } }
+
+        assertTrue(player.runWidgetCommand(WidgetCommand.Play, "1"))
+
+        assertTrue(player.state.value.isPlaying)
+        assertEquals(songs.last(), player.state.value.currentSong)
+    }
+
+    @Test
+    fun widgetNext_thatSearchesAfterThePlayBeforeIt_returnsOnceItsOwnSongPlays() = playerTest(currentIndex = 1) {
+        startsAfterASecond()
+        val play = async { player.runWidgetCommand(WidgetCommand.Play, "1") }
+        repeat(3) { yield() }
+
+        assertTrue(player.runWidgetCommand(WidgetCommand.Next, "1"))
+
+        assertTrue(play.await())
+        assertTrue(player.state.value.isPlaying)
+        assertEquals(songs.last(), player.state.value.currentSong)
+    }
+
+    @Test
     fun widgetCommand_returnsOnceTheSongPlays_thatWasTappedDuringItsSearch() = playerTest(currentIndex = 1) {
-        onPlay = {
-            launch {
-                delay(1_000)
-                player.onEngineEvent(EngineEvent.Started)
-            }
-        }
+        startsAfterASecond()
         val command = async { player.runWidgetCommand(WidgetCommand.Play, "1") }
         repeat(3) { yield() }
         player.play(position = 0)
@@ -248,6 +280,15 @@ class ManyUnopenableSongsTest {
     }
 
     private val unopenableIds =songs.map { it.id }.toSet() - setOf("0", "1999")
+
+    private fun TestScope.startsAfterASecond() {
+        onPlay = {
+            launch {
+                delay(1_000)
+                player.onEngineEvent(EngineEvent.Started)
+            }
+        }
+    }
 
     /** Runs the first action, and the second one in the middle of the search that the first one starts. */
     private fun TestScope.whileSearching(actions: () -> Pair<Unit, () -> Unit>) {
