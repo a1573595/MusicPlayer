@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.MediaPlayer
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
@@ -112,6 +113,51 @@ class PlayerServiceTest {
         waitUntilPlaying(second)
         assertTrue(serviceRecord().contains("isForeground=true"))
         assertEquals("1", lastStartId())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun pause_justBeforeTheSongEnds_staysPaused_thenPlaysOnIntoTheNextSong() {
+        val song = insertSong("Ending", durationSeconds = 5)
+        val next = insertSong("Next", durationSeconds = 60)
+        openSongList()
+
+        pauseWhen(song, "the last half second") { it.currentPosition >= it.duration - 500 }
+
+        assertStaysPaused(song)
+        onMain {
+            app.player.play()
+            assertEquals(song.id, state.currentSong?.id)
+        }
+        waitUntilPlaying(next)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun pause_asTheSongEnds_staysPaused_thenPlaysFromWhereTheUserSeeks() {
+        val song = insertSong("Ending", durationSeconds = 5)
+        insertSong("Next", durationSeconds = 60)
+        openSongList()
+
+        pauseWhen(song, "the end") { !it.isPlaying }
+
+        assertStaysPaused(song)
+        onMain { app.player.seekTo(1) }
+        waitUntilPlaying(song)
+        waitUntil("the song to play on") { app.player.progress() in 2..4 }
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun pause_asTheRepeatedSongEnds_staysPaused_thenRepeatsIt() {
+        val song = insertSong("Ending", durationSeconds = 5)
+        insertSong("Next", durationSeconds = 60)
+        openSongList()
+        onMain { app.player.toggleRepeat() }
+
+        pauseWhen(song, "the end") { !it.isPlaying }
+
+        assertStaysPaused(song)
+        onMain { app.player.play() }
+        waitUntil("the song to start again") { state.isPlaying && app.player.progress() in 1..3 }
+        assertEquals(song.id, state.currentSong?.id)
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
@@ -440,6 +486,34 @@ class PlayerServiceTest {
         val position = state.songs.orEmpty().indexOfFirst { it.id == song.id }
         assertTrue("${song.name} must be in the list", position >= 0)
         app.player.play(position)
+    }
+
+    /** Holds the main thread, so MediaPlayer can only report the end of the song after the pause. */
+    private fun pauseWhen(song: Song, moment: String, condition: (MediaPlayer) -> Boolean) {
+        val engine = PlaybackCoordinator::class.java.getDeclaredField("engine")
+            .apply { isAccessible = true }
+            .get(app.player)
+        val mediaPlayer = MediaPlayerPlaybackEngine::class.java.getDeclaredField("mediaPlayer")
+            .apply { isAccessible = true }
+            .get(engine) as MediaPlayer
+        onMain { play(song) }
+        waitUntilPlaying(song)
+
+        onMain {
+            waitUntil(moment) { condition(mediaPlayer) }
+            app.player.pause()
+        }
+    }
+
+    private fun assertStaysPaused(song: Song) {
+        val progress = app.player.progress()
+        SystemClock.sleep(2 * SETTLE_MILLIS)
+
+        assertFalse(state.isPlaying)
+        assertEquals(song.id, state.currentSong?.id)
+        assertEquals(song.name, notificationTitle())
+        assertEquals(progress, app.player.progress())
+        assertTrue(progress <= song.duration / 1000)
     }
 
     private fun waitUntilPlaying(song: Song) {

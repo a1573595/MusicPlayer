@@ -121,6 +121,9 @@ class MediaPlayerPlaybackEngine(
         }
 
         mediaPlayer.setOnCompletionListener {
+            // It also comes up to a second after a pause near the end of the song.
+            if (state == State.PAUSED) return@setOnCompletionListener
+
             state = State.IDLE
             resumePositionMs = 0
             onEvent(EngineEvent.Completed)
