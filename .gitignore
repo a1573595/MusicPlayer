@@ -7,10 +7,14 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
 .DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
-/app/release
+.kotlin
+/androidApp/release
+/iosApp/build
+xcuserdata
 /.idea/sonarlint

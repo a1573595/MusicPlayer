@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_song">Search song</string>
+    <string name="information">Information</string>
+    <string name="open_project_page">Open project page</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="import_songs">Import songs</string>
+    <string name="imported">Imported %1$d.</string>
+    <string name="imported_with_failures">Imported %1$d. %2$d could not be imported.</string>
+    <string name="loading_songs">Loading songs</string>
+    <string name="no_song_found">No song found</string>
+    <string name="no_matching_songs">No matching songs</string>
+    <string name="unknown">&lt; unknown &gt;</string>
+
+    <string name="back">Back</string>
+    <string name="playback_position">Playback position</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="playing">Playing</string>
+    <string name="paused">Paused</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_on">Repeat on</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="random">Random</string>
+    <string name="random_on">Random on</string>
+    <string name="random_off">Random off</string>
+</resources>

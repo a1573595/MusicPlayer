@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_song">搜尋音樂</string>
+    <string name="information">資訊</string>
+    <string name="open_project_page">開啟專案頁面</string>
+    <string name="privacy_policy">隱私權政策</string>
+    <string name="import_songs">匯入歌曲</string>
+    <string name="imported">已匯入 %1$d 首</string>
+    <string name="imported_with_failures">已匯入 %1$d 首，%2$d 個無法匯入</string>
+    <string name="loading_songs">正在讀取歌曲</string>
+    <string name="no_song_found">未找到歌曲</string>
+    <string name="no_matching_songs">找不到符合的歌曲</string>
+    <string name="unknown">&lt;未知&gt;</string>
+
+    <string name="back">返回</string>
+    <string name="playback_position">播放位置</string>
+    <string name="play">播放</string>
+    <string name="pause">暫停</string>
+    <string name="playing">播放中</string>
+    <string name="paused">已暫停</string>
+    <string name="previous">上一首</string>
+    <string name="next">下一首</string>
+    <string name="repeat">重複播放</string>
+    <string name="repeat_on">重複播放開啟</string>
+    <string name="repeat_off">重複播放關閉</string>
+    <string name="random">隨機播放</string>
+    <string name="random_on">隨機播放開啟</string>
+    <string name="random_off">隨機播放關閉</string>
+</resources>

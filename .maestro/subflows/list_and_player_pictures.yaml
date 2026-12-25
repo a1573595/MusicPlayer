@@ -1,0 +1,31 @@
+appId: com.a1573595.musicplayer
+---
+# The system fades from one theme to the other.
+- runScript:
+    file: ../scripts/wait.js
+    env: {SECONDS: "2"}
+- extendedWaitUntil:
+    visible: {id: "(bottom_mini_player|play_song)_play_pause.*\\.paused"}
+    timeout: 10000
+- assertVisible: {id: "song_search_bar_input"}
+- assertVisible: {id: "song_search_bar_info"}
+- assertVisible: {id: "song_item.E2E Alpha"}
+- takeScreenshot: "${LOOK}_list"
+# A wide window shows both already.
+- runFlow:
+    when: {visible: {id: "bottom_mini_player_content"}}
+    file: open_player.yaml
+- assertVisible: {id: "play_song_disc"}
+- assertVisible: {id: "play_song_track_title_text"}
+- assertVisible: {id: "play_song_track_progress_text"}
+- assertVisible: {id: "play_song_track_duration_text"}
+- assertVisible: {id: "play_song_seek_bar"}
+- assertVisible: {id: "play_song_repeat_button.off"}
+- assertVisible: {id: "play_song_backward_button"}
+- assertVisible: {id: "play_song_play_pause_button.paused"}
+- assertVisible: {id: "play_song_forward_button"}
+- assertVisible: {id: "play_song_random_button.off"}
+- takeScreenshot: "${LOOK}_player"
+- runFlow:
+    when: {visible: {id: "play_song_back_button"}}
+    file: close_player.yaml

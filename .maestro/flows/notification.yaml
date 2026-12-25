@@ -1,0 +1,57 @@
+appId: com.a1573595.musicplayer
+name: notification
+tags: [android]
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- runFlow: ../subflows/open_player.yaml
+- pressKey: Home
+
+- runFlow: ../subflows/open_notification.yaml
+- assertVisible: {id: "com.a1573595.musicplayer:id/tv_name", text: "E2E Charlie"}
+- assertVisible: {id: "com.a1573595.musicplayer:id/img_play", text: "Pause|暫停"}
+- takeScreenshot: notification
+- tapOn: {id: "com.a1573595.musicplayer:id/img_previous"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/tv_name", text: "E2E Bravo"}
+    timeout: 5000
+- tapOn: {id: "com.a1573595.musicplayer:id/img_next"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/tv_name", text: "E2E Charlie"}
+    timeout: 5000
+- tapOn: {id: "com.a1573595.musicplayer:id/img_play"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/img_play", text: "Play|播放"}
+    timeout: 5000
+- tapOn: {id: "com.a1573595.musicplayer:id/img_play"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/img_play", text: "Pause|暫停"}
+    timeout: 5000
+
+# It was left on the player; the notification leads to the list, and one Back does not leave.
+- tapOn: {id: "com.a1573595.musicplayer:id/tv_name"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_content"}
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: {id: "play_song_back_button"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+- assertVisible: {id: "bottom_mini_player_play_pause.playing"}
+- pressKey: Back
+- assertVisible: {id: "bottom_mini_player_content"}
+
+- runFlow: ../subflows/open_notification.yaml
+- tapOn: {id: "com.a1573595.musicplayer:id/img_cancel"}
+- extendedWaitUntil:
+    notVisible: {id: "com.a1573595.musicplayer:id/tv_name"}
+    timeout: 5000
+# Closes the shade when other notifications keep it open.
+- pressKey: Back
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.paused"}
+    timeout: 10000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}

@@ -1,34 +1,118 @@
 *其他語言版本: [English](README.md), [中文](README.zh-tw.md).*
 
 # MusicPlayer
-Android音樂撥放器範例。
-
-<a href='https://play.google.com/store/apps/details?id=com.a1573595.musicplayer'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png' height="100px"/></a>
+以 [Kotlin Multiplatform](https://kotlinlang.org/multiplatform/) 開發的 Android 與 iOS 音樂播放器範例。
 
 ### 螢幕截圖
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998333-94ab4c37-8747-4bad-a856-5b0faa45a918.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998337-959f343d-5fbd-465b-82ec-3b40b83373d9.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998342-61b342e0-e3b6-4d54-9b22-d71521be042c.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998362-0220679d-d87a-4261-a7c5-b7732dba64c0.jpg" width="24%">
+#### 手機
+Android 為淺色模式，iPhone 為暗黑模式。
+<div>
+    <img src="docs/screenshots/zh-tw/phone-android-list.webp" alt="Android 手機的歌曲清單" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-android-player.webp" alt="Android 手機的播放畫面" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-list.webp" alt="iPhone 暗黑模式的歌曲清單" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-player.webp" alt="iPhone 暗黑模式的播放畫面" width="24%">
+</div>
+<img src="docs/screenshots/zh-tw/phone-android-landscape.webp" alt="Android 手機橫向的播放畫面，唱片在左、按鍵在右" width="98%">
+
+#### 平板
+歌曲清單與播放畫面左右並排，分別是 Android 平板與 iPad。
+<div>
+    <img src="docs/screenshots/zh-tw/tablet-android-landscape.webp" alt="Android 平板橫向，並排顯示歌曲清單與播放畫面" width="67%">
+    <img src="docs/screenshots/zh-tw/tablet-ipad-portrait.webp" alt="iPad 直向的暗黑模式，並排顯示歌曲清單與播放畫面" width="29%">
 </div>
 
-暗黑模式。
-<div style="dispaly:flex">
-    <img src="https://user-images.githubusercontent.com/25738593/171998449-fdda845f-e543-40fd-8b55-422eb1c8c036.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998453-e6c20810-53c6-489c-9ed3-c34837f1a5bc.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998455-cff859b9-c65f-4767-886b-1e3f858502f2.jpg" width="24%">
-    <img src="https://user-images.githubusercontent.com/25738593/171998458-d3f07941-96d6-4eb9-9458-d73e216aa8d9.jpg" width="24%">
+#### 折疊機
+闔上與打開，分別是 Android 折疊機與 iPhone Duo。
+<div>
+    <img src="docs/screenshots/zh-tw/foldable-android-closed.webp" alt="Android 折疊機闔上時的播放畫面" width="30%">
+    <img src="docs/screenshots/zh-tw/foldable-android-open.webp" alt="Android 折疊機打開時，並排顯示歌曲清單與播放畫面" width="66%">
+</div>
+<div>
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-closed.webp" alt="iPhone Duo 闔上時暗黑模式的播放畫面" width="30%">
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-open.webp" alt="iPhone Duo 打開時的暗黑模式，並排顯示歌曲清單與播放畫面" width="66%">
 </div>
 
-### 支援Android版本
-- Android 5.1 Lollipop(API level 21)或更高。
+#### 主畫面小工具
+<div>
+    <img src="docs/screenshots/zh-tw/widget-android.webp" alt="Android 主畫面上的小工具，有歌名與播放按鍵" width="45%">
+    <img src="docs/screenshots/zh-tw/widget-iphone.webp" alt="iPhone 主畫面上的小工具，有歌名與播放按鍵" width="30%">
+</div>
+
+### 支援的裝置
+- Android 7.0 Nougat（API level 24）以上：手機、平板、折疊機。
+- iOS 18.0 以上：iPhone（含 iPhone Duo）、iPad。
 
 ### 前置準備
-下載 [範例音樂](https://ccrma.stanford.edu/~jos/pasp/Sound_Examples.html)至您的裝置中.
+下載 [範例音樂](https://ccrma.stanford.edu/~jos/pasp/Sound_Examples.html)至您的裝置中。
 
-### 使用函示庫
-1. [Material](https://material.io/)
+iOS 請用 app 裡的匯入按鈕加入檔案。「音樂」App 的歌也會列出，但受保護或尚未下載的除外。
+
+### 建置
+需要：
+- JDK 17 以上。
+- Android SDK，並安裝 `platforms;android-37.1`。兩個 app 出自同一個 Gradle 專案，所以建置 iOS app 也需要它。
+- iOS app 另需 Apple 晶片的 Mac 與 Xcode（以 27.3 測試過）。
+
+取得程式碼，並告訴 Gradle Android SDK 的位置：
+```sh
+git clone https://github.com/a1573595/MusicPlayer.git
+cd MusicPlayer
+echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
+```
+
+Android，產出 `androidApp/build/outputs/apk/debug/androidApp-debug.apk`：
+```sh
+./gradlew :androidApp:assembleDebug
+```
+
+iOS 模擬器，產出 `iosApp/build/Build/Products/Debug-iphonesimulator/MusicPlayer.app`：
+```sh
+xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build
+```
+
+也可以用 Android Studio 開啟整個資料夾，或用 Xcode 開啟 `iosApp/iosApp.xcodeproj`，直接執行 app。要在自己的 iPhone 或 iPad 上執行，請在 `iosApp/Configuration/Config.xcconfig` 填入 `DEVELOPMENT_TEAM`。如果您的 Apple 帳號不是這個專案擁有者的，還要改同一個檔案裡的 `APP_BUNDLE_ID`，以及 `iosApp/iosApp/iosApp.entitlements`、`iosApp/MusicWidget/MusicWidget.entitlements`、`iosApp/WidgetShared/WidgetState.swift` 裡的 App Group 名稱 `group.com.a1573595.musicplayer`。
+
+### 測試
+共用程式碼，在 JVM 與 iOS 模擬器上執行：
+```sh
+./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test
+```
+
+Android，需要連接一台模擬器或裝置：直向的手機，或闔上的折疊機。平板與打開的折疊機會左右並排顯示清單與播放畫面，沒有迷你播放器，`SongListActivityTest` 會失敗。**這些測試會暫時卸載儲存空間並改變螢幕尺寸，請用模擬器執行，不要用日常使用的手機。** 請先從裝置移除這個 app：Android 7 不允許 Gradle 直接覆蓋安裝，這時一項測試都沒有執行，建置仍會顯示成功。
+```sh
+./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
+```
+
+iOS app，請在沒有安裝這個 app、或 app 裡沒有歌曲的模擬器上執行。**這些測試會刪除已匯入 app 的歌曲，請勿在有自己歌曲的 iPhone 或 iPad 上執行。** 請把名稱與版本換成您有的模擬器（用 `xcrun simctl list devices` 查）。模擬器的語言是中文時，在最前面加上 `TEST_RUNNER_EXPECT_LANG=zh`：
+```sh
+xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -skip-testing:iosAppUITests/WidgetUITests
+```
+`EdgeBackUITests`、`ImportPickerUITests` 與 `WidgetUITests` 需要歌曲，而 `iosAppTests` 會刪除歌曲，所以這三組請之後單獨執行。`WidgetUITests` 還需要 app 裡至少有兩首歌、主畫面上還沒有這個 app 的小工具，而且模擬器的語言是英文或繁體中文，否則會失敗，而不是略過。請重新啟動模擬器，用 [FFmpeg](https://ffmpeg.org/) 產生歌曲，複製到 app 裡再測試：
+```sh
+xcrun simctl bootstatus 'iPhone 16' -b
+.maestro/scripts/make-media.sh build/media
+cp build/media/E2E_0* build/media/E2E_NoTag.mp3 \
+  "$(xcrun simctl get_app_container 'iPhone 16' com.a1573595.musicplayer data)/Documents/"
+xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -derivedDataPath iosApp/build \
+  -only-testing:iosAppUITests/EdgeBackUITests -only-testing:iosAppUITests/ImportPickerUITests \
+  -only-testing:iosAppUITests/WidgetUITests
+```
+
+兩平台的端對端測試使用 Maestro，說明在 [.maestro/README.md](.maestro/README.md)（英文）。
+
+檢查文字是否兩種語言都有，需要 Python 3：
+```sh
+python3 .maestro/scripts/check-strings.py
+```
+
+### 使用函式庫
+1. [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/)
 2. [Coroutine](https://github.com/Kotlin/kotlinx.coroutines)
-3. [LifecycleCoroutine](https://developer.android.com/topic/libraries/architecture/coroutines)
-4. [ViewBinding](https://developer.android.com/topic/libraries/view-binding)
+3. [Navigation 3](https://developer.android.com/guide/navigation/navigation-3)
+4. [WindowManager](https://developer.android.com/jetpack/androidx/releases/window)
+5. [Timber](https://github.com/JakeWharton/timber)
+6. [LeakCanary](https://square.github.io/leakcanary/)

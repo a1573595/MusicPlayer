@@ -1,0 +1,15 @@
+appId: com.a1573595.musicplayer
+---
+# Plays a long song from its middle, before a script changes the window.
+- runFlow: launch.yaml
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: ".*play_pause.*\\.playing"}
+    timeout: 5000
+- runFlow:
+    when: {visible: {id: "bottom_mini_player_content"}}
+    file: open_player.yaml
+- tapOn: {id: "play_song_seek_bar"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_progress_text", text: "01:[3-5][0-9]"}
+    timeout: 8000

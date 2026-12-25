@@ -1,0 +1,11 @@
+appId: com.a1573595.musicplayer
+---
+# Maestro's "Lock" key does nothing on Android.
+- runFlow:
+    when: {platform: Android}
+    commands:
+      - pressKey: Power
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - pressKey: Lock

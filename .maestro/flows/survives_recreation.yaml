@@ -1,0 +1,48 @@
+appId: com.a1573595.musicplayer
+name: survives_recreation
+tags: [android]
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# Rotating recreates the activity. Nothing has been played yet: repeat must stay on, and random off.
+- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/open_player.yaml
+- tapOn: {id: "play_song_repeat_button.off"}
+- extendedWaitUntil:
+    visible: {id: "play_song_repeat_button.on"}
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: {id: "play_song_repeat_button.on"}
+    timeout: 10000
+- assertVisible: {id: "play_song_random_button.off"}
+- assertVisible: {id: "play_song_back_button"}
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: {id: "play_song_repeat_button.on"}
+    timeout: 10000
+- runFlow: ../subflows/close_player.yaml
+
+# The third song, paused, and the notification closed: still the third song after rotating.
+- tapOn: {id: "song_item.E2E Charlie"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- runFlow: ../subflows/open_notification.yaml
+- tapOn: {id: "com.a1573595.musicplayer:id/img_cancel"}
+- extendedWaitUntil:
+    notVisible: {id: "com.a1573595.musicplayer:id/tv_name"}
+    timeout: 5000
+- pressKey: Back
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.paused"}
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+    timeout: 10000
+- assertVisible: {id: "bottom_mini_player_play_pause.paused"}
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+    timeout: 10000

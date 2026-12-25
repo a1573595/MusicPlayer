@@ -1,0 +1,13 @@
+appId: com.a1573595.musicplayer
+---
+- tapOn: {id: "song_item.E2E Bravo"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+- extendedWaitUntil:
+    notVisible: {id: "song_item.E2E Bravo"}
+    timeout: 5000
+- runFlow: open_player.yaml
+- assertVisible: {id: "play_song_track_progress_text", text: "00:[0-3][0-9]"}
+- tapOn: {id: "play_song_play_pause_button.playing"}

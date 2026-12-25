@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorBackground">#1B1714</color>
+    <color name="colorText">#F5E9DA</color>
+    <color name="colorAccent">#EF9F27</color>
+
+    <color name="colorDisc">#0C0A09</color>
+    <color name="colorDiscRim">#8C7B6A</color>
+    <color name="colorDiscGroove">#3A312A</color>
+</resources>

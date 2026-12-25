@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="8dp">
+
+    <ImageView
+        android:id="@+id/imageView"
+        android:layout_width="@dimen/icon_large"
+        android:layout_height="@dimen/icon_large"
+        android:layout_alignTop="@+id/tv_name"
+        android:layout_alignBottom="@+id/linearLayout"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="8dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_disc" />
+
+    <TextView
+        android:id="@+id/tv_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_toStartOf="@+id/img_cancel"
+        android:layout_toEndOf="@+id/imageView"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textAlignment="center"
+        android:textColor="@color/colorText"
+        android:textSize="@dimen/text_medium"
+        tools:text="Hello" />
+
+    <LinearLayout
+        android:id="@+id/linearLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@+id/tv_name"
+        android:layout_alignStart="@+id/tv_name"
+        android:layout_alignEnd="@+id/tv_name"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/img_previous"
+            android:layout_width="0dp"
+            android:layout_height="24dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/previous"
+            android:rotation="180"
+            android:src="@drawable/ic_next"
+            android:tint="@color/colorText"
+            tools:ignore="UseAppTint" />
+
+        <ImageView
+            android:id="@+id/img_play"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/play"
+            android:src="@drawable/ic_play"
+            android:tint="@color/colorAccent"
+            tools:ignore="UseAppTint" />
+
+        <ImageView
+            android:id="@+id/img_next"
+            android:layout_width="0dp"
+            android:layout_height="24dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/next"
+            android:src="@drawable/ic_next"
+            android:tint="@color/colorText"
+            tools:ignore="UseAppTint" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/img_cancel"
+        android:layout_width="24dp"
+        android:layout_height="wrap_content"
+        android:layout_alignTop="@+id/tv_name"
+        android:layout_alignBottom="@+id/linearLayout"
+        android:layout_alignParentEnd="true"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="-8dp"
+        android:contentDescription="@string/close_player"
+        android:src="@drawable/ic_cross"
+        android:tint="@color/colorText"
+        tools:ignore="UseAppTint" />
+</RelativeLayout>

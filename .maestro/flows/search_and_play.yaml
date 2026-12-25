@@ -1,0 +1,61 @@
+appId: com.a1573595.musicplayer
+name: search_and_play
+tags: [android, ios]
+---
+- runFlow: ../subflows/launch.yaml
+# Hidden when the keyboard opens by itself.
+- assertVisible: {id: "bottom_mini_player_content"}
+- scrollUntilVisible:
+    element: {id: "song_item.E2E Charlie"}
+- scrollUntilVisible:
+    element: {id: "song_item.E2E 繁體歌名"}
+- scrollUntilVisible:
+    element: {id: "song_item.E2E_NoTag"}
+- assertNotVisible: {id: "song_item.E2E_Broken"}
+# The search bar and the mini player slide away while scrolling down.
+- swipe:
+    from: {id: "song_list"}
+    direction: DOWN
+- extendedWaitUntil:
+    visible: {id: "song_search_bar_input"}
+    timeout: 5000
+
+# The only match is the second song: playing the first one would be the wrong song.
+- tapOn: {id: "song_search_bar_input"}
+- inputText: "bravo"
+- extendedWaitUntil:
+    notVisible: {id: "song_item.E2E Alpha"}
+    timeout: 5000
+- assertNotVisible: {id: "song_search_bar_hint"}
+- tapOn: {id: "song_item.E2E Bravo"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.playing"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_title", text: "E2E Bravo"}
+- assertVisible: {id: "bottom_mini_player_artist", text: "E2E Artist Two"}
+- tapOn: {id: "bottom_mini_player_play_pause.playing"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_play_pause.paused"}
+    timeout: 5000
+
+- tapOn: {id: "song_search_bar_input"}
+- eraseText: 10
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E Alpha"}
+    timeout: 5000
+- inputText: "zzz"
+- extendedWaitUntil:
+    visible: {id: "song_list_no_match_message"}
+    timeout: 5000
+- assertNotVisible: {id: "song_list_empty_message"}
+- takeScreenshot: search_no_match
+
+# A song without tags shows its file name and an unknown artist.
+- eraseText: 10
+- inputText: "notag"
+- tapOn: {id: "song_item.E2E_NoTag"}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title", text: "E2E_NoTag"}
+    timeout: 5000
+- assertVisible: {id: "bottom_mini_player_artist", text: "< ?(unknown|未知) ?>"}
+- tapOn: {id: "bottom_mini_player_play_pause.playing"}

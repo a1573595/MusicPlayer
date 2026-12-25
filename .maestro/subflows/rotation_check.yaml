@@ -1,0 +1,10 @@
+appId: com.a1573595.musicplayer
+---
+# The search and the playing song are still there.
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E Charlie"}
+    timeout: 10000
+- assertVisible: {id: "song_search_bar_input", text: "charlie"}
+- assertNotVisible: {id: "song_item.E2E Alpha"}
+- assertVisible: {id: "bottom_mini_player_title|play_song_track_title_text", text: "E2E Charlie"}
+- assertVisible: {id: ".*play_pause.*\\.playing"}

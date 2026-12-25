@@ -1,0 +1,6 @@
+appId: com.a1573595.musicplayer
+name: background_playback
+tags: [android, ios, wide]
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/play_in_background.yaml

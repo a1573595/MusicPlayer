@@ -1,0 +1,30 @@
+# Needs the widget on the home screen page that Home opens; Maestro cannot add it.
+appId: com.a1573595.musicplayer
+name: widget
+tags: [android_widget]
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: {id: "song_item.E2E Charlie"}
+- pressKey: Home
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/widget_title", text: "E2E Charlie"}
+    timeout: 10000
+- assertVisible: {id: "com.a1573595.musicplayer:id/widget_play", text: "Pause|暫停"}
+- tapOn: {id: "com.a1573595.musicplayer:id/widget_play"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/widget_play", text: "Play|播放"}
+    timeout: 5000
+- tapOn: {id: "com.a1573595.musicplayer:id/widget_next"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/widget_title", text: "E2E Delta.*"}
+    timeout: 5000
+- assertVisible: {id: "com.a1573595.musicplayer:id/widget_play", text: "Pause|暫停"}
+- tapOn: {id: "com.a1573595.musicplayer:id/widget_previous"}
+- extendedWaitUntil:
+    visible: {id: "com.a1573595.musicplayer:id/widget_title", text: "E2E Charlie"}
+    timeout: 5000
+- takeScreenshot: widget
+- tapOn: {id: "com.a1573595.musicplayer:id/widget_title"}
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E Charlie"}
+    timeout: 10000

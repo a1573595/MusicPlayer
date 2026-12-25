@@ -1,0 +1,32 @@
+appId: com.a1573595.musicplayer
+name: double_tap
+tags: [android]
+---
+# Android only: on iOS the gap between the two taps is not reliable, so they may come after the transition.
+- runFlow: ../subflows/launch.yaml
+- doubleTapOn: {id: "bottom_mini_player_content", delay: 100}
+- extendedWaitUntil:
+    visible: {id: "play_song_back_button"}
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: {id: "bottom_mini_player_content"}
+    timeout: 5000
+# The second tap did not reach the play button behind the first one.
+- assertVisible: {id: "play_song_play_pause_button.paused"}
+# One Back is enough, so the player was opened once.
+- pressKey: Back
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_content"}
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: {id: "play_song_back_button"}
+    timeout: 5000
+
+- runFlow: ../subflows/open_player.yaml
+- doubleTapOn: {id: "play_song_back_button", delay: 100}
+- extendedWaitUntil:
+    notVisible: {id: "play_song_back_button"}
+    timeout: 5000
+# The keyboard would cover the mini player if the second tap had reached the search bar.
+- assertVisible: {id: "bottom_mini_player_content"}
+- assertNotVisible: {id: "song_search_bar_input", focused: true}

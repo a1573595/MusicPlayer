@@ -1,0 +1,38 @@
+appId: com.a1573595.musicplayer
+---
+# After the window changed: the same song goes on, and the layout is the one in MODE: player, list or side_by_side.
+# A song that started again would show 00:xx.
+- runFlow:
+    when: {true: "${MODE == 'player'}"}
+    commands:
+      - extendedWaitUntil:
+          visible: {id: "play_song_back_button"}
+          timeout: 10000
+      - assertNotVisible: {id: "song_search_bar_input"}
+- runFlow:
+    when: {true: "${MODE == 'side_by_side'}"}
+    commands:
+      - extendedWaitUntil:
+          visible: {id: "song_search_bar_input"}
+          timeout: 10000
+      - assertNotVisible: {id: "play_song_back_button"}
+      - assertNotVisible: {id: "bottom_mini_player_content"}
+- runFlow:
+    when: {true: "${MODE == 'list'}"}
+    commands:
+      - extendedWaitUntil:
+          visible: {id: "bottom_mini_player_content"}
+          timeout: 10000
+      - assertNotVisible: {id: "play_song_back_button"}
+      - assertVisible: {id: "bottom_mini_player_title", text: "E2E Charlie"}
+      - assertVisible: {id: "bottom_mini_player_play_pause.playing"}
+      - runFlow: open_player.yaml
+- assertVisible: {id: "play_song_track_title_text", text: "E2E Charlie"}
+- assertVisible: {id: "play_song_play_pause_button.playing"}
+- assertVisible: {id: "play_song_track_progress_text", text: "01:[3-5][0-9]|02:[0-9][0-9]"}
+- takeScreenshot: ${NAME}
+# Back to the middle, so that the song lasts until the next check.
+- tapOn: {id: "play_song_seek_bar"}
+- extendedWaitUntil:
+    visible: {id: "play_song_track_progress_text", text: "01:[3-5][0-9]"}
+    timeout: 8000

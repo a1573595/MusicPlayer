@@ -1,0 +1,11 @@
+appId: com.a1573595.musicplayer
+---
+# A run that stopped halfway can leave the device in landscape.
+- setOrientation: PORTRAIT
+# Without this, Maestro grants every permission by itself; here it is on purpose.
+# "all" alone grants nothing on Android 7.
+- launchApp:
+    permissions: {all: allow, medialibrary: allow}
+- extendedWaitUntil:
+    visible: {id: "song_item.E2E Alpha"}
+    timeout: 20000

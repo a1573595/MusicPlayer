@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorBackground">#FAF3E7</color>
+    <color name="colorText">#2B2119</color>
+    <color name="colorAccent">#8F5200</color>
+
+    <color name="colorDisc">#1B1714</color>
+    <color name="colorDiscRim">#1B1714</color>
+    <color name="colorDiscGroove">#4A3E33</color>
+    <color name="colorDiscShine">#8C7B6A</color>
+
+    <color name="colorAmber">#EF9F27</color>
+    <color name="colorOnAmber">#412402</color>
+</resources>

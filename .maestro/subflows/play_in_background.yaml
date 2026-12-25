@@ -1,0 +1,35 @@
+appId: com.a1573595.musicplayer
+---
+# From the orientation the device is in. Alpha and Bravo last 20 seconds each, so the third song plays after 60 seconds.
+- tapOn: {id: "song_item.E2E Alpha"}
+- extendedWaitUntil:
+    visible: {id: ".*play_pause.*\\.playing"}
+    timeout: 5000
+- pressKey: Home
+- extendedWaitUntil:
+    notVisible: {id: "song_list"}
+    timeout: 5000
+- runScript:
+    file: ../scripts/wait.js
+    env: {SECONDS: "30"}
+- runFlow: press_lock_button.yaml
+- runScript:
+    file: ../scripts/wait.js
+    env: {SECONDS: "30"}
+- runFlow: press_lock_button.yaml
+# The lock screen belongs to the system and has no identifier of ours.
+- swipe: {direction: UP}
+- launchApp:
+    stopApp: false
+    permissions: {all: allow, medialibrary: allow}
+- extendedWaitUntil:
+    visible: {id: "bottom_mini_player_title|play_song_track_title_text", text: "E2E Charlie"}
+    timeout: 10000
+- assertVisible: {id: ".*play_pause.*\\.playing"}
+- runFlow:
+    when: {visible: {id: "bottom_mini_player_content"}}
+    file: open_player.yaml
+# It started without the app on the screen, so it cannot be at its beginning any more.
+- assertVisible: {id: "play_song_track_progress_text", text: "00:(0[5-9]|[1-5][0-9])|01:[0-9][0-9]"}
+- takeScreenshot: back_from_background
+- tapOn: {id: "play_song_play_pause_button.playing"}

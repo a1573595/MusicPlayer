@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">MusicPlayer</string>
+
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="close_player">Close player</string>
+    <string name="notification_channel_name">Music</string>
+    <string name="notification_channel_description">Music player</string>
+    <string name="widget_open_app">Open the app to load songs</string>
+    <string name="widget_description">Control music playback.</string>
+
+    <string name="agree">Agree</string>
+    <string name="disagree">Disagree</string>
+    <string name="found_new_song">Found new song</string>
+    <string name="need_permission_to_access">Need permission to access music.</string>
+    <string name="no_song_found">No song found</string>
+    <string name="permission_requirement">Permission requirement</string>
+    <string name="unknown">\u003c unknown \u003e</string>
+    <string name="press_again_to_exit">Press again to exit</string>
+    <string name="cant_open_browser">Can\'t open browser.</string>
+</resources>

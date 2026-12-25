@@ -1,0 +1,14 @@
+appId: com.a1573595.musicplayer
+---
+# A script cleared the app's data and set the language after that; clearState here would undo the language.
+- launchApp:
+    permissions: {all: unset, medialibrary: unset}
+- extendedWaitUntil:
+    visible: {id: ".*:id/permission_deny_button"}
+    timeout: 20000
+- tapOn: {id: ".*:id/permission_deny_button"}
+- extendedWaitUntil:
+    visible: {id: "permission_dialog_message"}
+    timeout: 10000
+- assertVisible: {id: "permission_dialog_message", text: "${PERMISSION}"}
+- takeScreenshot: "${NAME}_permission"

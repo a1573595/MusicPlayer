@@ -1,0 +1,12 @@
+appId: com.a1573595.musicplayer
+---
+- extendedWaitUntil:
+    visible: {id: "play_song_track_title_text", text: "E2E Alpha"}
+    timeout: 15000
+- assertVisible: {id: "play_song_back_button"}
+- assertVisible: {id: "play_song_track_duration_text", text: "00:20"}
+- tapOn: {id: "play_song_play_pause_button.paused"}
+- extendedWaitUntil:
+    visible: {id: "play_song_play_pause_button.playing"}
+    timeout: 5000
+- tapOn: {id: "play_song_play_pause_button.playing"}
