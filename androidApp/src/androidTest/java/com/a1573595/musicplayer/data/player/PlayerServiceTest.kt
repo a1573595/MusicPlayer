@@ -18,6 +18,7 @@ import com.a1573595.musicplayer.E2E_TEST_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.PlayerApplication
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.TestAudioFile
+import com.a1573595.musicplayer.addAllNewSongsForE2E
 import com.a1573595.musicplayer.domain.player.PlaybackCoordinator
 import com.a1573595.musicplayer.domain.player.WidgetCommand
 import com.a1573595.musicplayer.domain.song.Song
@@ -26,6 +27,7 @@ import com.a1573595.musicplayer.launchActivity
 import com.a1573595.musicplayer.mountStorage
 import com.a1573595.musicplayer.newSongsLockForE2E
 import com.a1573595.musicplayer.notifyOfAllSongs
+import com.a1573595.musicplayer.queueForE2E
 import com.a1573595.musicplayer.replaceSongsForE2E
 import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
@@ -217,6 +219,49 @@ class PlayerServiceTest {
         assertTrue(progress >= 20)
         waitUntil("the song to play on") { app.player.progress() > progress }
         assertEquals(cardSong.id, state.songs.orEmpty().last().id)
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun mountedCard_whileSongsAreTried_addsBackTheOnesThatWereRemoved() =
+        mountedCardAddsBackRemovedSongs { tryASong, readTheCard ->
+            tryASong()
+            readTheCard()
+        }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun mountedCard_justBeforeSongsAreTried_addsBackTheOnesThatWereRemoved() =
+        mountedCardAddsBackRemovedSongs { tryASong, readTheCard ->
+            readTheCard()
+            tryASong()
+        }
+
+    private fun mountedCardAddsBackRemovedSongs(onMount: (tryASong: () -> Unit, readTheCard: () -> Unit) -> Unit) {
+        val song = insertSong("Playing", durationSeconds = 60)
+        val cardSong = insertSong("Card")
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        val missing = unopenableSongs(2_000)
+        app.replaceSongsForE2E(missing + cardSong + song)
+        val queue = app.queueForE2E()
+
+        onMain {
+            onMount(
+                {
+                    app.player.play(position = 0)
+                    // As if the search had come by while the card was still away.
+                    queue.select(cardSong.id)
+                    queue.removeCurrent()
+                    queue.select(missing[missing.size / 2].id)
+                },
+                app::addAllNewSongsForE2E
+            )
+        }
+
+        waitUntilPlaying(song)
+        waitUntil("the song of the card") { state.songs.orEmpty().any { it.id == cardSong.id } }
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertEquals(song.id, state.currentSong?.id)
+        assertTrue(state.isPlaying)
     }
 
     /** Android 7 gives the songs of a card new ids each time the card is put back. */

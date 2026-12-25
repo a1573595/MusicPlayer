@@ -23,13 +23,21 @@ fun Context.stopPlayerServiceForE2E() {
 
 /** Null puts the player back to where a new process begins, before it reads the songs. */
 fun PlayerApplication.replaceSongsForE2E(songs: List<Song>?) {
-    fun field(name: String) = PlaybackCoordinator::class.java.getDeclaredField(name).apply { isAccessible = true }
-
     InstrumentationRegistry.getInstrumentation().runOnMainSync {
-        (field("queue").get(player) as PlaybackQueue).replaceSongs(songs.orEmpty())
-        field("isLoaded").setBoolean(player, songs != null)
+        queueForE2E().replaceSongs(songs.orEmpty())
+        playerField("isLoaded").setBoolean(player, songs != null)
         repeat(2) { player.toggleRepeat() }
     }
+}
+
+fun PlayerApplication.queueForE2E() = playerField("queue").get(player) as PlaybackQueue
+
+private fun playerField(name: String) =
+    PlaybackCoordinator::class.java.getDeclaredField(name).apply { isAccessible = true }
+
+/** What the app does when Android notifies of all songs at once. On the main thread, it returns once it reads them. */
+fun PlayerApplication.addAllNewSongsForE2E() {
+    PlayerApplication::class.java.getDeclaredMethod("addAllNewSongs").apply { isAccessible = true }.invoke(this)
 }
 
 /** While a test holds it, the app adds no songs of the device to the list. */
