@@ -105,8 +105,13 @@ fun MusicPlayerApp(
     DisposableEffect(keyword) {
         val firstId = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
         val position = filteredSongs.songs.indexOfFirst { it.id == firstId }
-        if (keyword.isNotEmpty() && position >= 0) {
-            listState.requestScrollToItem(position, listState.firstVisibleItemScrollOffset)
+        // Without a first song, the list was not shown yet, and a restored one keeps its place.
+        if (keyword.isNotEmpty() && firstId != null) {
+            if (position >= 0) {
+                listState.requestScrollToItem(position, listState.firstVisibleItemScrollOffset)
+            } else {
+                listState.requestScrollToItem(0)
+            }
         }
         onDispose {}
     }

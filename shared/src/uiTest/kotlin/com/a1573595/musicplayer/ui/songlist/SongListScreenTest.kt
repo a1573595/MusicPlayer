@@ -262,6 +262,47 @@ class SongListScreenTest {
     }
 
     @Test
+    fun searchThatDropsTheSongInView_startsAtItsFirstResult_andShowsTheBars() {
+        // Fewer results than the songs above the one in view, and more.
+        val searches = listOf(Triple(1_500, "song 19", "Song 19"), Triple(300, "9", "Song 9"))
+        for (size in listOf(PhonePortrait, DpSize(700.dp, 900.dp))) {
+            for ((index, search, first) in searches) appTest(TestPlayer(testSongs(2_000)), size) {
+                val top = bounds(TestTags.songItem("Song 1"))
+                val searchInput = bounds(TestTags.SearchInput)
+                val miniPlayer = if (size == PhonePortrait) bounds(TestTags.MiniPlayer) else null
+                scrollDownTheList()
+                node(TestTags.SongList).performScrollToIndex(index)
+                waitForIdle()
+                assertTrue(bounds(TestTags.SearchInput).bottom <= searchInput.top, "$size $search")
+
+                node(TestTags.SearchInput).performTextReplacement(search)
+                waitForIdle()
+
+                assertCount(1, TestTags.songItem(first))
+                assertEquals(top, bounds(TestTags.songItem(first)), "$size $search")
+                assertEquals(searchInput, bounds(TestTags.SearchInput), "$size $search")
+                if (miniPlayer != null) assertEquals(miniPlayer, bounds(TestTags.MiniPlayer), search)
+            }
+        }
+    }
+
+    @Test
+    fun searchClearedWhileTheBarsAreHidden_showsThem_atTheTopOfTheList() = appTest(TestPlayer(testSongs(50))) {
+        val top = bounds(TestTags.songItem("Song 1"))
+        val searchInput = bounds(TestTags.SearchInput)
+        val miniPlayer = bounds(TestTags.MiniPlayer)
+        node(TestTags.SearchInput).performTextReplacement("song")
+        scrollDownTheList()
+
+        node(TestTags.SearchInput).performTextReplacement("")
+        waitForIdle()
+
+        assertEquals(top, bounds(TestTags.songItem("Song 1")))
+        assertEquals(searchInput, bounds(TestTags.SearchInput))
+        assertEquals(miniPlayer, bounds(TestTags.MiniPlayer))
+    }
+
+    @Test
     fun searchKeyAndSongTap_takeTheFocusFromTheSearch()= appTest {
         node(TestTags.SearchInput).performTextInput("song")
         node(TestTags.SearchInput).assertIsFocused().performImeAction()

@@ -160,15 +160,22 @@ class NavigationTest {
     }
 
     @Test
-    fun restoredList_keepsItsPlace_withoutASearch() = restoredAppTest(
+    fun restoredList_keepsItsPlace_withoutASearch() = restoredListKeepsItsPlace(search = "")
+
+    @Test
+    fun restoredList_keepsItsPlaceAndTheSearchText() = restoredListKeepsItsPlace(search = "song")
+
+    private fun restoredListKeepsItsPlace(search: String) = restoredAppTest(
         songs = testSongs(60),
         player = TestPlayer(testSongs(60)),
         leave = {
+            node(TestTags.SearchInput).performTextInput(search)
             node(TestTags.SongList).performScrollToIndex(39)
             node(TestTags.songItem("Song 40")).assertIsDisplayed()
         }
     ) {
         node(TestTags.songItem("Song 40")).assertIsDisplayed()
+        node(TestTags.SearchInput).assertTextContains(search)
     }
 
     private fun ComposeUiTest.doubleTap(position: Offset) {

@@ -100,8 +100,10 @@ internal fun SongListScreen(
     val bottomBarVisibility = remember { BottomBarVisibility() }
     var bottomBarHeight by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(canScroll) {
-        if (!canScroll) {
+    // A search that jumps to the top does not scroll, so the bars would stay hidden.
+    LaunchedEffect(canScroll, query.text.toString()) {
+        val isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        if (!canScroll || isAtTop) {
             searchBarState.heightOffset = 0f
             bottomBarVisibility.isShown = true
         }
