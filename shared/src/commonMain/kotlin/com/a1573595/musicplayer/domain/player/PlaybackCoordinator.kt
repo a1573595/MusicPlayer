@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.yield
+
+/** Opening one took 10 ms on a busy Android 7 emulator, and the main thread should be free every 100 ms. */
+private const val SongsPerTurn = 5
 
 /** Not thread-safe: call it, and run [scope], on the main thread only. */
 class PlaybackCoordinator(
@@ -24,6 +28,11 @@ class PlaybackCoordinator(
     private var isPlaying = false
     private var loadJob: Job? = null
     private var songIdToSelect: String? = null
+
+    /** Looks for a song that can be opened. Until it ends, the state keeps the song and the list from before. */
+    private var searchJob: Job? = null
+    private var isSearchPaused = false
+    internal val isSearching get() = searchJob != null
     internal val widgetCommands = Mutex()
 
     private val _state = MutableStateFlow(createState())
@@ -31,9 +40,16 @@ class PlaybackCoordinator(
 
     fun progress(): Int = engine.progress
 
-    fun play(position: Int = queue.currentIndex) {
+    fun play() = playCurrentSong()
+
+    fun play(position: Int) {
         val previousIndex = queue.currentIndex
-        queue.play(position)
+        if (isSearching) {
+            // The position is one in the shown list, which still has the songs that could not be opened.
+            state.value.songs?.getOrNull(position)?.let { queue.select(it.id) }
+        } else {
+            queue.play(position)
+        }
 
         if (queue.currentIndex != previousIndex) {
             engine.progress = 0
@@ -43,8 +59,10 @@ class PlaybackCoordinator(
     }
 
     fun pause() {
+        val wasSearching = stopSearch(isPause = true)
         isPlaying = false
         engine.pause()
+        if (wasSearching) engine.progress = 0
         publishState()
     }
 
@@ -55,7 +73,7 @@ class PlaybackCoordinator(
     fun seekTo(progress: Int) {
         if (isPlaying) {
             engine.seekTo(progress)
-        } else {
+        } else if (!isSearching) {
             engine.progress = progress
             play()
         }
@@ -97,6 +115,9 @@ class PlaybackCoordinator(
     }
 
     fun onEngineEvent(event: EngineEvent) {
+        // Then it was the song before that ended, and the next one is being searched for already.
+        if (isSearching && (event == EngineEvent.Completed || event == EngineEvent.Failed)) return
+
         when (event) {
             EngineEvent.Completed -> {
                 engine.progress = 0
@@ -110,6 +131,7 @@ class PlaybackCoordinator(
             }
 
             EngineEvent.Paused, EngineEvent.Stopped -> {
+                if (stopSearch(isPause = true)) engine.progress = 0
                 isPlaying = false
                 publishState()
             }
@@ -122,13 +144,14 @@ class PlaybackCoordinator(
     }
 
     private fun replaceSongs(songs: List<Song>) {
+        val wasSearching = stopSearch()
         val previousSong = queue.currentSong()
         queue.replaceSongs(songs)
         songIdToSelect?.let(queue::select)
         songIdToSelect = null
 
-        if (queue.currentSong()?.id != previousSong?.id) {
-            if (isPlaying) {
+        if (wasSearching || queue.currentSong()?.id != previousSong?.id) {
+            if (wasSearching || isPlaying) {
                 engine.progress = 0
                 playCurrentSong()
             } else {
@@ -145,11 +168,52 @@ class PlaybackCoordinator(
         playCurrentSong()
     }
 
+    /** Decides at once in most cases. When many songs cannot be opened, it goes on in [searchJob]. */
     private fun playCurrentSong() {
+        if (stopSearch()) engine.progress = 0
+        if (playFirstOfNextSongs()) return
+
+        // Android only lets the app start its service now, because it can be in the background when a song is found.
+        onPlaybackStart()
+        searchJob = scope.launch {
+            do {
+                yield()
+                engine.progress = 0
+            } while (!playFirstOfNextSongs())
+        }
+    }
+
+    /** Returns false when none of the next [SongsPerTurn] songs can be opened and there are more. */
+    private fun playFirstOfNextSongs(): Boolean {
+        var removed = 0
         while (queue.currentSong()?.let(engine::open) == false) {
             removeCurrentSong()
+            if (++removed >= SongsPerTurn && queue.currentSong() != null) return false
         }
 
+        searchJob = null
+        playOpenedSong()
+        return true
+    }
+
+    /** Leaves the queue without the songs that could not be opened, and does not publish that. */
+    private fun stopSearch(isPause: Boolean = false): Boolean {
+        val job = searchJob ?: return false
+        searchJob = null
+        isSearchPaused = isPause
+        job.cancel()
+        return true
+    }
+
+    /** Returns false when the search was paused, and at once when there is none. */
+    suspend fun awaitSearch(): Boolean {
+        if (searchJob == null) return true
+
+        while (true) (searchJob ?: break).join()
+        return !isSearchPaused
+    }
+
+    private fun playOpenedSong() {
         if (queue.currentSong() == null) {
             notifyPlaybackUnavailable()
             return
@@ -186,6 +250,8 @@ class PlaybackCoordinator(
     )
 
     private fun publishState() {
-        _state.value = createState()
+        val shown = _state.value
+        val state = createState()
+        _state.value = if (isSearching) state.copy(songs = shown.songs, currentSong = shown.currentSong) else state
     }
 }

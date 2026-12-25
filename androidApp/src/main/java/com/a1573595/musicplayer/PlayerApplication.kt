@@ -117,6 +117,8 @@ class PlayerApplication : Application() {
             newSongs.withLock {
                 stateWithSongs()
                 isWaitingToReadAllSongs = false
+                // Until then, the state still lists the songs that could not be opened.
+                player.awaitSearch()
                 val songs = songRepository.loadSongs()
                 val state = stateWithSongs()
                 val ids = state.songs.orEmpty().mapTo(HashSet()) { it.id }

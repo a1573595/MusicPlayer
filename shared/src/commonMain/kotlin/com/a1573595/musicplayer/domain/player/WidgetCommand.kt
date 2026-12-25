@@ -10,7 +10,7 @@ import kotlin.time.Duration.Companion.seconds
 enum class WidgetCommand { Play, Pause, Previous, Next }
 
 /**
- * Returns once the command has taken effect. Playback that has not started after 5 seconds is paused.
+ * Returns once the command has taken effect. Playback that has not started 5 seconds after a song was opened is paused.
  *
  * @param shownSongId the song on the widget, which counts as the current one while no songs are read.
  * @return false only when the songs were read for this command and there are none.
@@ -18,6 +18,9 @@ enum class WidgetCommand { Play, Pause, Previous, Next }
 suspend fun PlaybackCoordinator.runWidgetCommand(command: WidgetCommand, shownSongId: String?): Boolean =
     // Swift calls without a dispatcher, and the timeout would then resume on a background thread.
     withContext(scope.coroutineContext.minusKey(Job)) {
+        // The command that searches for a song holds the lock until the search ends.
+        if (isSearching && command != WidgetCommand.Play) pause()
+
         widgetCommands.withLock {
             if (state.value.songs.isNullOrEmpty()) {
                 reloadSongs(shownSongId)
@@ -31,7 +34,7 @@ suspend fun PlaybackCoordinator.runWidgetCommand(command: WidgetCommand, shownSo
                 WidgetCommand.Next -> skipToNext()
             }
 
-            if (command != WidgetCommand.Pause) {
+            if (command != WidgetCommand.Pause && awaitSearch()) {
                 withTimeoutOrNull(5.seconds) { state.first { it.isPlaying || it.songs.isNullOrEmpty() } } ?: pause()
             }
             true

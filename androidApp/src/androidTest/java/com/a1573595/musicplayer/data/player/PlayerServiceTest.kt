@@ -31,6 +31,7 @@ import com.a1573595.musicplayer.serviceRecord
 import com.a1573595.musicplayer.stopPlayerServiceForE2E
 import com.a1573595.musicplayer.ui.page.songlist.SongListActivity
 import com.a1573595.musicplayer.waitUntil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -366,6 +367,42 @@ class PlayerServiceTest {
     }
 
     @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun swipingTheAppAway_whileSongsCannotBeOpened_playsNoneAndStopsTheService() {
+        val song = insertSong("Openable", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        app.replaceSongsForE2E(unopenableSongs(5_000) + song)
+        onMain { app.player.play(position = 0) }
+
+        swipeTheAppAway()
+
+        waitUntil("the service to stop") { serviceRecord().isEmpty() }
+        runBlocking(Dispatchers.Main) { app.player.awaitSearch() }
+        SystemClock.sleep(SETTLE_MILLIS)
+        assertFalse(state.isPlaying)
+        assertTrue("All songs were tried before the app was closed", state.songs.orEmpty().size > 1)
+        assertTrue(serviceRecord().isEmpty())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
+    fun widgetPlay_inTheBackground_whenManySongsCannotBeOpened_playsTheNextOneInTheForegroundService() {
+        val song = insertSong("Openable", durationSeconds = 60)
+        openSongList()
+        SystemClock.sleep(SETTLE_MILLIS)
+        val songs = unopenableSongs(2_000) + song
+        app.replaceSongsForE2E(emptyList())
+        app.replaceSongsForE2E(songs)
+        swipeTheAppAway()
+
+        onMain { startFromWidget(WidgetCommand.Play, songs.first()) }
+
+        waitUntilPlaying(song)
+        assertEquals(listOf(song.id), state.songs.orEmpty().map { it.id })
+        assertTrue(serviceRecord().contains("isForeground=true"))
+        assertEquals("1", lastStartId())
+    }
+
+    @Test(timeout = E2E_TEST_TIMEOUT_MILLIS)
     fun notificationCancel_afterTheAppIsSwipedAway_stopsTheService() {
         val (_, shown) = openThreeSongsAndForgetThem()
         onMain { startFromWidget(WidgetCommand.Play, shown) }
@@ -481,6 +518,8 @@ class PlayerServiceTest {
             duration = durationSeconds * 1000L
         )
     }
+
+    private fun unopenableSongs(count: Int) = List(count) { Song("missing$it", "Missing $it", "Artist", 1_000) }
 
     private fun openSongList() {
         activity = instrumentation.launchActivity(SongListActivity::class.java)

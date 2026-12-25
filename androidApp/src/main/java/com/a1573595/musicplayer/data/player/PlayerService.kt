@@ -88,6 +88,8 @@ class PlayerService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) lastStartId++
 
         if (!player.state.value.isPlaying && runningWidgetCommands == 0) {
+            // A song found after this could not start the service from the background.
+            player.pause()
             app.serviceWanted.value = false
         }
     }

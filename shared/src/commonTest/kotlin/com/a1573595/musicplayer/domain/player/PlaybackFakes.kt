@@ -36,11 +36,13 @@ internal class FakeSongRepository(loads: List<List<Song>>, private val duration:
 internal class FakePlaybackEngine(
     override var progress: Int = 0,
     private val canPlay: Boolean = true,
-    private val missingSongIds: Set<String> = emptySet(),
+    var missingSongIds: Set<String> = emptySet(),
     private val positionAtPause: Int? = null,
     private val onPlay: () -> Unit = {}
 ) : PlaybackEngine {
     var openedSong: Song? = null
+        private set
+    var openCalls = 0
         private set
     var playCalls = 0
         private set
@@ -52,6 +54,7 @@ internal class FakePlaybackEngine(
         private set
 
     override fun open(song: Song): Boolean {
+        openCalls++
         openedSong = song.takeUnless { it.id in missingSongIds }
         return openedSong != null
     }
