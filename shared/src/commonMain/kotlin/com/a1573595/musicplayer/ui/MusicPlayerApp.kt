@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +100,15 @@ fun MusicPlayerApp(
         snapshotFlow { query.text.isEmpty() }.drop(1).collect { isEmpty ->
             if (isEmpty) listState.requestScrollToItem(0)
         }
+    }
+    // LazyColumn finds its first song again only within about 100 rows. Runs before the new rows are measured.
+    DisposableEffect(keyword) {
+        val firstId = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        val position = filteredSongs.songs.indexOfFirst { it.id == firstId }
+        if (keyword.isNotEmpty() && position >= 0) {
+            listState.requestScrollToItem(position, listState.firstVisibleItemScrollOffset)
+        }
+        onDispose {}
     }
     val entrance = rememberListEntrance(hasSongs = !state.songs.isNullOrEmpty())
     val discAngle = rememberDiscAngle(isTurning = state.isPlaying)

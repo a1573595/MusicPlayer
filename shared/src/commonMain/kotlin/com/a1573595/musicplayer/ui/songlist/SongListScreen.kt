@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -87,15 +89,22 @@ internal fun SongListScreen(
     bottomBar: @Composable () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    // Without rows there is no list, and its state stays as it was.
+    val hasRows by rememberUpdatedState(filteredSongs.songs.isNotEmpty())
+    val searchBarState = rememberTopAppBarState()
+    var height by remember { mutableIntStateOf(0) }
     val canScroll by remember(listState) {
-        derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+        derivedStateOf { hasRows && listState.exceeds(height + searchBarState.heightOffsetLimit) }
     }
-    val searchBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { canScroll })
+    val searchBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(searchBarState, canScroll = { canScroll })
     val bottomBarVisibility = remember { BottomBarVisibility() }
     var bottomBarHeight by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(canScroll) {
-        if (!canScroll) searchBarBehavior.state.heightOffset = 0f
+        if (!canScroll) {
+            searchBarState.heightOffset = 0f
+            bottomBarVisibility.isShown = true
+        }
     }
 
     Box(
@@ -105,16 +114,16 @@ internal fun SongListScreen(
             .nestedScroll(searchBarBehavior.nestedScrollConnection)
     ) {
         Column(
-            Modifier.windowInsetsPadding(
-                insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
-            )
+            Modifier
+                .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                .onSizeChanged { height = it.height }
         ) {
             SongSearchBar(
                 query = query,
                 onOpenUrl = onOpenUrl,
                 menuModifier = menuModifier,
                 onImport = onImport,
-                modifier = Modifier.collapsing(searchBarBehavior.state)
+                modifier = Modifier.collapsing(searchBarState)
             )
 
             when {
@@ -154,7 +163,7 @@ internal fun SongListScreen(
             }
         }
 
-        val hiddenFraction by animateFloatAsState(if (bottomBarVisibility.isShown || !canScroll) 0f else 1f)
+        val hiddenFraction by animateFloatAsState(if (bottomBarVisibility.isShown) 0f else 1f)
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -212,6 +221,13 @@ private fun listBottomPadding(bottomBarHeight: Int) = with(LocalDensity.current)
         WindowInsets.ime.getBottom(this),
         WindowInsets.screenInsets.getBottom(this)
     ).toDp()
+}
+
+/** Whether the rows and the padding take more than [height], even if the list is higher at the moment. */
+private fun LazyListState.exceeds(height: Float): Boolean {
+    if (canScrollForward || canScrollBackward) return true
+    val last = layoutInfo.visibleItemsInfo.lastOrNull() ?: return false
+    return last.offset + last.size + layoutInfo.afterContentPadding > height
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

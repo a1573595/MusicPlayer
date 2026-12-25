@@ -1,5 +1,6 @@
 package com.a1573595.musicplayer.ui.songlist
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -32,6 +33,8 @@ import com.a1573595.musicplayer.testSong
 import com.a1573595.musicplayer.testSongs
 import com.a1573595.musicplayer.ui.PhonePortrait
 import com.a1573595.musicplayer.ui.TestTags
+import com.a1573595.musicplayer.ui.TestWindow
+import com.a1573595.musicplayer.ui.WindowTag
 import com.a1573595.musicplayer.ui.appTest
 import com.a1573595.musicplayer.ui.assertCount
 import com.a1573595.musicplayer.ui.bounds
@@ -237,6 +240,28 @@ class SongListScreenTest {
     }
 
     @Test
+    fun shorterSearch_keepsTheSongInView_farDownInALongList() {
+        for (size in listOf(PhonePortrait, DpSize(700.dp, 900.dp))) {
+            appTest(TestPlayer(testSongs(2_000)), size) {
+                node(TestTags.SearchInput).performTextReplacement("song 1500")
+                val top = bounds(TestTags.songItem("Song 1500"))
+
+                for (search in listOf("song 1", "song")) {
+                    node(TestTags.SearchInput).performTextReplacement(search)
+                    waitForIdle()
+                    assertCount(1, TestTags.songItem("Song 1500"))
+                    assertEquals(top, bounds(TestTags.songItem("Song 1500")), "$size $search")
+                }
+
+                node(TestTags.SearchInput).performTextReplacement("")
+                waitForIdle()
+                assertCount(1, TestTags.songItem("Song 1"))
+                assertEquals(top, bounds(TestTags.songItem("Song 1")), "$size")
+            }
+        }
+    }
+
+    @Test
     fun searchKeyAndSongTap_takeTheFocusFromTheSearch()= appTest {
         node(TestTags.SearchInput).performTextInput("song")
         node(TestTags.SearchInput).assertIsFocused().performImeAction()
@@ -306,6 +331,92 @@ class SongListScreenTest {
 
         assertEquals(miniPlayer, bounds(TestTags.MiniPlayer))
         assertEquals(row, bounds(TestTags.songItem("Song 22")))
+    }
+
+    @Test
+    fun hiddenBars_comeBackToStay_whenTheSearchLeavesTooLittleToScroll() {
+        for (search in listOf("zzz", "song 30")) {
+            appTest(TestPlayer(testSongs(50))) {
+                val searchInput = bounds(TestTags.SearchInput)
+                val miniPlayer = bounds(TestTags.MiniPlayer)
+                scrollDownTheList()
+
+                for (text in listOf(search, "")) {
+                    node(TestTags.SearchInput).performTextReplacement(text)
+                    waitForIdle()
+                    assertEquals(searchInput, bounds(TestTags.SearchInput), "$search, then $text")
+                    assertEquals(miniPlayer, bounds(TestTags.MiniPlayer), "$search, then $text")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun hiddenBars_comeBack_whenTooFewSongsAreLeft() {
+        for (count in listOf(0, 3)) {
+            appTest(TestPlayer(testSongs(50))) { test ->
+                val searchInput = bounds(TestTags.SearchInput)
+                val miniPlayer = bounds(TestTags.MiniPlayer)
+                scrollDownTheList()
+
+                runOnUiThread { test.reload(testSongs(count)) }
+                waitForIdle()
+                assertEquals(searchInput, bounds(TestTags.SearchInput), "$count songs")
+                if (count > 0) assertEquals(miniPlayer, bounds(TestTags.MiniPlayer), "$count songs")
+            }
+        }
+    }
+
+    @Test
+    fun listSlightlyTooTall_scrollsToItsWholeLastSong_andStaysThere() = slightlyTooTallList { missing ->
+        val searchInput = bounds(TestTags.SearchInput)
+        val miniPlayer = bounds(TestTags.MiniPlayer)
+
+        repeat(2) {
+            scrollDownTheList()
+            val last = bounds(TestTags.songItem("Song 10"))
+            assertTrue(last.bottom <= miniPlayer.top, "$missing dp: $last $miniPlayer")
+            assertTrue(bounds(TestTags.SearchInput).bottom <= searchInput.top, "$missing dp")
+            assertEquals(miniPlayer, bounds(TestTags.MiniPlayer), "$missing dp")
+        }
+
+        node(TestTags.SongList).performTouchInput { swipeDown(startY = top + 10f, endY = centerY) }
+        waitForIdle()
+        assertEquals(searchInput, bounds(TestTags.SearchInput), "$missing dp")
+    }
+
+    @Test
+    fun listSlightlyTooTall_movesTheSearchBarOnlyWithTheFinger() = slightlyTooTallList { missing ->
+        for (direction in listOf(-1, 1)) {
+            val tops = mutableListOf(bounds(TestTags.SearchInput).top)
+            node(TestTags.SongList).performTouchInput { down(center) }
+            // Less than the height of the search bar: a held overscroll never lets Android come to rest.
+            repeat(20) {
+                node(TestTags.SongList).performTouchInput { moveBy(Offset(0f, direction * 3.dp.toPx())) }
+                tops += bounds(TestTags.SearchInput).top
+            }
+            node(TestTags.SongList).performTouchInput { up() }
+            tops += bounds(TestTags.SearchInput).top
+
+            assertTrue(tops.first() != tops.last(), "$missing dp $tops")
+            assertEquals(tops.sortedBy { it * direction }, tops, "$missing dp")
+        }
+    }
+
+    /** Runs [test] for lists that miss a few dp, all of them less than the height of the search bar. */
+    private fun slightlyTooTallList(test: ComposeUiTest.(missing: Int) -> Unit) {
+        val window = TestWindow(DpSize(400.dp, 900.dp))
+        appTest(TestPlayer(testSongs(10)), window = window) {
+            val dp = bounds(WindowTag).width / 400
+            val rows = (bounds(TestTags.songItem("Song 2")).top - bounds(TestTags.songItem("Song 1")).top) * 10
+            val needed = (bounds(TestTags.SongList).top + rows + bounds(TestTags.MiniPlayer).height) / dp
+
+            for (missing in listOf(4, 32, 60)) {
+                runOnUiThread { window.size = DpSize(400.dp, needed.dp - missing.dp) }
+                waitForIdle()
+                test(missing)
+            }
+        }
     }
 
     @Test
