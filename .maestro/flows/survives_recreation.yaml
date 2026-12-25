@@ -1,8 +1,10 @@
 appId: com.a1573595.musicplayer
 name: survives_recreation
 tags: [android]
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
-# Rotating recreates the activity. Nothing has been played yet: repeat and random must stay on.
+# Rotating recreates the activity. Nothing has been played yet: repeat must stay on, and random off.
 - runFlow: ../subflows/launch.yaml
 - runFlow: ../subflows/open_player.yaml
 - tapOn: {id: "play_song_repeat_button.off"}

@@ -17,12 +17,19 @@ times=${3:-5}
 size=$(sh_ dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 | cut -d= -f2)
 width=${size%x*}
 y=$((${size#*x} / 2))
+trap 'sh_ "input motionevent UP 1 $y"' EXIT
 
-# visible <identifier>
-visible() { maestro --device "$serial" hierarchy 2> /dev/null | grep -q "\"$1\""; }
+read_screen() { maestro --device "$serial" hierarchy 2> /dev/null; }
 
+# expect <identifier on the screen> <identifier not on it> <when>
 expect() {
-  visible "$1" && ! visible "$2" || fail "expected $1 without $2 $3"
+  # Read again once: Maestro sometimes misses the device, see lib.sh.
+  screen=$(read_screen) || { sleep 5; screen=$(read_screen); } || fail "could not read the screen $3"
+  case $screen in
+    *"\"$2\""*) ;;
+    *"\"$1\""*) return ;;
+  esac
+  fail "expected $1 without $2 $3"
 }
 
 # drag <from %> <to %>: the finger is already down
@@ -43,8 +50,9 @@ while [ "$round" -le "$times" ]; do
   sh_ "input motionevent DOWN 1 $y"
   drag 0 50
   sleep 1
-  sh_ screencap ${DISPLAY_ID:+-d "$DISPLAY_ID"} -p /data/local/tmp/held.png > /dev/null 2>&1
-  adb -s "$serial" pull -q /data/local/tmp/held.png "$out/back-gesture-held-$round.png" > /dev/null
+  sh_ screencap ${DISPLAY_ID:+-d "$DISPLAY_ID"} -p /data/local/tmp/held.png > /dev/null 2>&1 &&
+    adb -s "$serial" pull -q /data/local/tmp/held.png "$out/back-gesture-held-$round.png" > /dev/null ||
+    fail "no picture of the held gesture, round $round"
   drag 50 1
   sh_ "input motionevent UP 1 $y"
   sleep 2

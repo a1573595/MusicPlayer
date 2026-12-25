@@ -9,18 +9,8 @@ action=${2:?push or clean}
 folder=/sdcard/Music/MusicPlayerE2E
 songs="E2E_01.mp3 E2E_02.mp3 E2E_03.mp3 E2E_04.m4a E2E_05.mp3 E2E_NoTag.mp3 E2E_Broken.mp3"
 
-sh_() { adb -s "$serial" shell "$@"; }
-sdk=$(sh_ getprop ro.build.version.sdk | tr -d '\r')
+. "$(dirname "$0")/lib.sh"
 rows() { sh_ content query --uri content://media/external/audio/media --projection _display_name; }
-
-# scan <file name>
-scan() {
-  if [ "$sdk" -ge 30 ]; then
-    sh_ content call --uri content://media --method scan_volume --arg external_primary > /dev/null
-  else
-    sh_ am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$folder/$1" > /dev/null
-  fi
-}
 
 # wait_for <file name> <listed|gone>
 wait_for() {
@@ -39,14 +29,14 @@ case $action in
     sh_ mkdir -p $folder
     for song in $songs; do
       adb -s "$serial" push "$3/$song" $folder/ > /dev/null
-      scan "$song"
+      scan "$folder/$song"
       wait_for "$song" listed
     done
     ;;
   clean)
     sh_ rm -rf $folder
     for song in $songs E2E_New.mp3; do
-      scan "$song"
+      scan "$folder/$song"
       wait_for "$song" gone
     done
     ;;

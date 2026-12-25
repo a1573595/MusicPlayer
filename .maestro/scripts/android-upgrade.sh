@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs the new version over the old one: the permission stays granted, the old launcher component opens,
 # the same songs are listed, and the package asks for no new permission.
-# Both APKs must be signed with the same key. Needs the test songs on the device.
+# Removes the app from the device first, with its data. Both APKs must be signed with the same key.
+# Needs the test songs on the device.
 # Usage: android-upgrade.sh <serial> <old apk> <new apk> <folder of aapt2>
 set -eu
 
@@ -9,13 +10,9 @@ serial=${1:?serial}
 old=${2:?old apk}
 new=${3:?new apk}
 aapt2=${4:?folder of aapt2}/aapt2
-app=com.a1573595.musicplayer
-component=$app/$app.ui.page.songlist.SongListActivity
+. "$(dirname "$0")/lib.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-
-sh_() { adb -s "$serial" shell "$@"; }
-fail() { echo "FAILED: $1"; exit 1; }
 
 # songs <file>: the test songs on the screen, whatever attribute holds the name
 songs() {

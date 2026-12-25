@@ -1,6 +1,9 @@
 appId: com.a1573595.musicplayer
 name: theme_and_orientation
 tags: [android, ios, wide]
+onFlowComplete:
+  - setOrientation: PORTRAIT
+  - setDarkMode: disabled
 ---
 # Every control stays on the screen in both themes and both orientations. The pictures show the look.
 - setDarkMode: disabled
@@ -22,4 +25,3 @@ tags: [android, ios, wide]
 - runFlow:
     file: ../subflows/list_and_player_pictures.yaml
     env: {LOOK: light_landscape}
-- setOrientation: PORTRAIT

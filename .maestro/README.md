@@ -1,6 +1,6 @@
 # End-to-end tests
 
-[Maestro](https://docs.maestro.dev) flows for the installed app, and scripts for what a flow cannot do by itself: changing the window, the language or the files. `iosApp/iosAppUITests` covers the iOS edge gesture, the first launch, the file picker and the info menu.
+[Maestro](https://docs.maestro.dev) flows for the installed app, and scripts for what a flow cannot do by itself: changing the window, the language or the files. `iosApp/iosAppUITests` covers the iOS edge gesture, the first launch, the language, the file picker, the info menu and the home screen widget.
 
 Everything runs on this computer against an emulator or a simulator. The app has no server and no account.
 
@@ -27,7 +27,7 @@ Then the songs:
 # Android
 .maestro/scripts/android-media.sh <serial> push /tmp/e2e-media
 # iOS: open the app once first, so that the folder exists
-cp /tmp/e2e-media/E2E_0* /tmp/e2e-media/E2E_NoTag.mp3 "$(xcrun simctl get_app_container <udid> com.a1573595.musicplayer data)/Documents/"
+cp /tmp/e2e-media/E2E_0* /tmp/e2e-media/E2E_NoTag.mp3 /tmp/e2e-media/E2E_Broken.mp3 "$(xcrun simctl get_app_container <udid> com.a1573595.musicplayer data)/Documents/"
 ```
 
 `android-media.sh <serial> clean` removes the songs again.
@@ -40,7 +40,7 @@ maestro --device <serial or udid> test --include-tags ios --exclude-tags wide_on
 maestro --device <serial or udid> test --include-tags wide .maestro/flows                          # tablet, iPad, open foldable
 ```
 
-Every flow starts the app itself and needs no other flow before it. `permission` clears the app's data.
+Every flow starts the app itself and needs no other flow before it. `permission` clears the app's data. The flows that rotate leave the device in portrait, and `theme_and_orientation` also leaves it in light mode, even when they fail: a device that was dark before is light afterwards.
 
 | Flow | Runs on | Proves |
 |---|---|---|
@@ -60,11 +60,11 @@ Every flow starts the app itself and needs no other flow before it. `permission`
 
 ## Scripts
 
-Each one prints what passed, stops at the first failure, and leaves pictures and logs in the output folder. Its first lines say what it needs.
+Each one prints what passed, and its first lines say what it needs. Those with an output folder stop at the first failure and leave pictures and logs in it.
 
 | Script | Proves |
 |---|---|
-| `android-upgrade.sh` | Installing over 1.4.0 keeps the permission and the launcher component, and asks for nothing new |
+| `android-upgrade.sh` | Installing over 1.4.0 keeps the permission and the launcher component, and asks for nothing new. Removes the app from the device first, with its data |
 | `android-back-gesture.sh` | The system back gesture, held, given up and completed |
 | `android-fold.sh` | Opening, half opening both ways and closing while a song plays |
 | `android-split-screen.sh` | A tablet at a third, two thirds and all of the screen while a song plays |

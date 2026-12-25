@@ -6,9 +6,15 @@ set -eu
 
 folder=${1:?folder}
 pictures=$(find "$folder" -name 'light_*.png' -o -name 'dark_*.png' | sort)
-[ -n "$pictures" ] || { echo "FAILED: no pictures in $folder"; exit 1; }
+for look in light dark; do
+  echo "$pictures" | grep -q "/${look}_[^/]*$" || { echo "FAILED: no $look pictures in $folder"; exit 1; }
+done
 
 result=0
+# One path a line: a folder may have spaces in its name.
+IFS='
+'
+set -f
 for picture in $pictures; do
   brightness=$(ffmpeg -v error -i "$picture" -vf scale=1:1:flags=area -f rawvideo -pix_fmt gray - | od -An -tu1 | tr -d ' ')
   name=$(basename "$picture" .png)

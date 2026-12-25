@@ -23,7 +23,7 @@ upright() { emu sensor set acceleration 0:9.81:0; }
 wake() { sh_ input keyevent KEYCODE_WAKEUP; sh_ wm dismiss-keyguard; }
 
 rotation=$(sh_ settings get system accelerometer_rotation | tr -d '\r')
-trap 'sh_ settings put system accelerometer_rotation "$rotation"' EXIT
+trap 'upright; emu unfold; sh_ settings put system accelerometer_rotation "$rotation"' EXIT
 
 upright
 emu fold

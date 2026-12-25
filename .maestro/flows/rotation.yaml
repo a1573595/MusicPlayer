@@ -1,6 +1,8 @@
 appId: com.a1573595.musicplayer
 name: rotation
 tags: [android, ios, wide]
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # A long song from its middle: one that started again would show 00:xx.
 - runFlow: ../subflows/window_start.yaml

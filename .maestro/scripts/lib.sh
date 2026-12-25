@@ -1,4 +1,4 @@
-# Sourced by the Android scripts after they set $serial and $out.
+# Sourced by the scripts for a device after they set $serial, and $out when they run flows.
 app=com.a1573595.musicplayer
 component=$app/$app.ui.page.songlist.SongListActivity
 subflows=$(cd "$(dirname "$0")/../subflows" && pwd)
@@ -14,6 +14,7 @@ run_flow() {
   name=$1
   file=$2
   shift 2
+  mkdir -p "$out"
   maestro --device "$serial" test --no-ansi --test-output-dir "$out/$name" "$@" "$subflows/$file" > "$log" 2>&1 && return 0
   grep -q 'is not connected' "$log" || fail "$name, see $log"
   sleep 5
