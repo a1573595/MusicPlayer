@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.common.format.TimeFormatter
 import com.a1573595.musicplayer.common.format.toSystemText
@@ -142,9 +143,12 @@ private fun SeekBar(
             Box(
                 Modifier.fillMaxWidth().drawBehind {
                     val width = 4.dp.toPx()
-                    val end = size.width * it.coercedValueAsFraction
+                    val filled = size.width * it.coercedValueAsFraction
+                    val isRtl = layoutDirection == LayoutDirection.Rtl
+                    val start = if (isRtl) size.width else 0f
+                    val end = if (isRtl) size.width - filled else filled
                     drawLine(trackColor, Offset(0f, center.y), Offset(size.width, center.y), width, StrokeCap.Round)
-                    drawLine(accent, Offset(0f, center.y), Offset(end, center.y), width, StrokeCap.Round)
+                    drawLine(accent, Offset(start, center.y), Offset(end, center.y), width, StrokeCap.Round)
                 }
             )
         },

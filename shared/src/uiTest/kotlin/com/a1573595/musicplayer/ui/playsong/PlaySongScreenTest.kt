@@ -1,7 +1,16 @@
 package com.a1573595.musicplayer.ui.playsong
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -25,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.a1573595.musicplayer.TestPlayer
 import com.a1573595.musicplayer.resources.Res
@@ -51,7 +61,9 @@ import com.a1573595.musicplayer.ui.WindowTag
 import com.a1573595.musicplayer.ui.appTest
 import com.a1573595.musicplayer.ui.assertCount
 import com.a1573595.musicplayer.ui.bounds
+import com.a1573595.musicplayer.ui.image
 import com.a1573595.musicplayer.ui.openPlayer
+import com.a1573595.musicplayer.ui.theme.MusicPlayerTheme
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -333,6 +345,62 @@ class PlaySongScreenTest {
 
         assertCount(1, TestTags.note(isDouble = false))
         assertCount(1, TestTags.note(isDouble = true))
+    }
+
+    @Test
+    fun notes_startAtTheirOrigin_andStayInTheWindow_inBothLayoutDirections() {
+        for (direction in LayoutDirection.entries) runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    FloatingNotes(
+                        isActive = true,
+                        origin = { Offset(100f, 200f) },
+                        modifier = Modifier.testTag(WindowTag),
+                        isNextDouble = listOf(false, true, true, true, true, true, true).iterator()::next
+                    )
+                }
+            }
+            mainClock.advanceTimeByFrame()
+            val start = bounds(TestTags.note(isDouble = false)).center
+            assertEquals(100f, start.x, 2f, "$direction")
+            assertEquals(200f, start.y, 2f, "$direction")
+
+            repeat(7) {
+                mainClock.advanceTimeBy(500)
+                val note = bounds(TestTags.note(isDouble = false)).center
+                assertTrue(bounds(WindowTag).contains(note), "$direction $note")
+            }
+        }
+    }
+
+    @Test
+    fun seekBar_isFilledOnTheSideThatTheThumbComesFrom() {
+        for (direction in LayoutDirection.entries) runComposeUiTest {
+            val test = TestPlayer(listOf(testSong(1).copy(duration = 100_000)))
+            test.engine.progress = 25
+            var accent = Color.Unspecified
+            var track = Color.Unspecified
+            setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    MusicPlayerTheme {
+                        accent = MaterialTheme.colorScheme.primary
+                        track = MaterialTheme.colorScheme.outline
+                        val state by test.player.state.collectAsState()
+                        PlaySongTrackInfo(test.player, state, isVisible = true)
+                    }
+                }
+            }
+
+            val pixels = onNodeWithTag(TestTags.SeekBar).image().toPixelMap()
+            fun colorAt(fraction: Float): Color {
+                val x = pixels.width * if (direction == LayoutDirection.Ltr) fraction else 1 - fraction
+                return pixels[x.toInt(), pixels.height / 2]
+            }
+            for ((fraction, color) in listOf(0.15f to accent, 0.25f to accent, 0.5f to track, 0.85f to track)) {
+                assertEquals(color, colorAt(fraction), "$direction $fraction")
+            }
+        }
     }
 
     private fun SemanticsNodeInteraction.assertDescription(

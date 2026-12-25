@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,7 +65,7 @@ internal fun FloatingNotes(
         }
     }
 
-    Box(modifier.fillMaxSize().onSizeChanged { area = it }) {
+    Box(modifier.fillMaxSize().onSizeChanged { area = it }, contentAlignment = AbsoluteAlignment.TopLeft) {
         notes.forEach { note ->
             key(note) {
                 Note(note, origin, { area }, onEnd = { notes -= note })
