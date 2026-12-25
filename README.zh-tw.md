@@ -7,35 +7,37 @@
 #### 手機
 Android 為淺色模式，iPhone 為暗黑模式。
 <div>
-    <img src="docs/screenshots/zh-tw/phone-android-list.webp" alt="Android 手機的歌曲清單" width="24%">
-    <img src="docs/screenshots/zh-tw/phone-android-player.webp" alt="Android 手機的播放畫面" width="24%">
-    <img src="docs/screenshots/zh-tw/phone-iphone-list.webp" alt="iPhone 暗黑模式的歌曲清單" width="24%">
-    <img src="docs/screenshots/zh-tw/phone-iphone-player.webp" alt="iPhone 暗黑模式的播放畫面" width="24%">
+    <img src="docs/screenshots/zh-tw/phone-android-list.webp" alt="Android 手機的歌曲清單" width="23.72%">
+    <img src="docs/screenshots/zh-tw/phone-android-player.webp" alt="Android 手機的播放畫面" width="23.72%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-list.webp" alt="iPhone 暗黑模式的歌曲清單" width="24.28%">
+    <img src="docs/screenshots/zh-tw/phone-iphone-player.webp" alt="iPhone 暗黑模式的播放畫面" width="24.28%">
 </div>
 <img src="docs/screenshots/zh-tw/phone-android-landscape.webp" alt="Android 手機橫向的播放畫面，唱片在左、按鍵在右" width="98%">
 
 #### 平板
-歌曲清單與播放畫面左右並排，分別是 Android 平板與 iPad。
+歌曲清單與播放畫面左右並排，分別是 Android 平板，以及 iPad 的直向與橫向。
 <div>
-    <img src="docs/screenshots/zh-tw/tablet-android-landscape.webp" alt="Android 平板橫向，並排顯示歌曲清單與播放畫面" width="67%">
-    <img src="docs/screenshots/zh-tw/tablet-ipad-portrait.webp" alt="iPad 直向的暗黑模式，並排顯示歌曲清單與播放畫面" width="29%">
+    <img src="docs/screenshots/zh-tw/tablet-android-landscape.webp" alt="Android 平板橫向，並排顯示歌曲清單與播放畫面" width="68.09%">
+    <img src="docs/screenshots/zh-tw/tablet-ipad-portrait.webp" alt="iPad 直向的暗黑模式，並排顯示歌曲清單與播放畫面" width="29.31%">
 </div>
+<img src="docs/screenshots/zh-tw/tablet-ipad-landscape.webp" alt="iPad 橫向的暗黑模式，並排顯示歌曲清單與播放畫面" width="98%">
 
 #### 折疊機
-闔上與打開，分別是 Android 折疊機與 iPhone Duo。
+闔上與打開，分別是 Android 折疊機與 iPhone Duo；iPhone Duo 另附打開後的直向畫面。
 <div>
-    <img src="docs/screenshots/zh-tw/foldable-android-closed.webp" alt="Android 折疊機闔上時的播放畫面" width="30%">
-    <img src="docs/screenshots/zh-tw/foldable-android-open.webp" alt="Android 折疊機打開時，並排顯示歌曲清單與播放畫面" width="66%">
+    <img src="docs/screenshots/zh-tw/foldable-android-closed.webp" alt="Android 折疊機闔上時的播放畫面" width="30.77%">
+    <img src="docs/screenshots/zh-tw/foldable-android-open.webp" alt="Android 折疊機打開時，並排顯示歌曲清單與播放畫面" width="66.63%">
 </div>
 <div>
-    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-closed.webp" alt="iPhone Duo 闔上時暗黑模式的播放畫面" width="30%">
-    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-open.webp" alt="iPhone Duo 打開時的暗黑模式，並排顯示歌曲清單與播放畫面" width="66%">
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-closed.webp" alt="iPhone Duo 闔上時暗黑模式的播放畫面" width="23.66%">
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-open.webp" alt="iPhone Duo 打開時的暗黑模式，並排顯示歌曲清單與播放畫面" width="48.92%">
+    <img src="docs/screenshots/zh-tw/foldable-iphone-duo-portrait.webp" alt="iPhone Duo 打開並轉成直向時的暗黑模式，並排顯示歌曲清單與播放畫面" width="24.22%">
 </div>
 
 #### 主畫面小工具
 <div>
-    <img src="docs/screenshots/zh-tw/widget-android.webp" alt="Android 主畫面上的小工具，有歌名與播放按鍵" width="45%">
-    <img src="docs/screenshots/zh-tw/widget-iphone.webp" alt="iPhone 主畫面上的小工具，有歌名與播放按鍵" width="30%">
+    <img src="docs/screenshots/zh-tw/widget-android.webp" alt="Android 主畫面上的小工具，有歌名與播放按鍵" width="45.32%">
+    <img src="docs/screenshots/zh-tw/widget-iphone.webp" alt="iPhone 主畫面上的小工具，有歌名與播放按鍵" width="29.68%">
 </div>
 
 ### 支援的裝置

@@ -7,35 +7,37 @@ Music player example for Android and iOS, made with [Kotlin Multiplatform](https
 #### Phone
 Android in light mode, iPhone in dark mode.
 <div>
-    <img src="docs/screenshots/en/phone-android-list.webp" alt="Song list on an Android phone" width="24%">
-    <img src="docs/screenshots/en/phone-android-player.webp" alt="Player on an Android phone" width="24%">
-    <img src="docs/screenshots/en/phone-iphone-list.webp" alt="Song list on an iPhone in dark mode" width="24%">
-    <img src="docs/screenshots/en/phone-iphone-player.webp" alt="Player on an iPhone in dark mode" width="24%">
+    <img src="docs/screenshots/en/phone-android-list.webp" alt="Song list on an Android phone" width="23.72%">
+    <img src="docs/screenshots/en/phone-android-player.webp" alt="Player on an Android phone" width="23.72%">
+    <img src="docs/screenshots/en/phone-iphone-list.webp" alt="Song list on an iPhone in dark mode" width="24.28%">
+    <img src="docs/screenshots/en/phone-iphone-player.webp" alt="Player on an iPhone in dark mode" width="24.28%">
 </div>
 <img src="docs/screenshots/en/phone-android-landscape.webp" alt="Player on an Android phone in landscape, with the disc on the left and the controls on the right" width="98%">
 
 #### Tablet
-The list and the player side by side, on an Android tablet and an iPad.
+The list and the player side by side, on an Android tablet and an iPad, which is shown in portrait and landscape.
 <div>
-    <img src="docs/screenshots/en/tablet-android-landscape.webp" alt="Song list and player on an Android tablet in landscape" width="67%">
-    <img src="docs/screenshots/en/tablet-ipad-portrait.webp" alt="Song list and player on an iPad in portrait and dark mode" width="29%">
+    <img src="docs/screenshots/en/tablet-android-landscape.webp" alt="Song list and player on an Android tablet in landscape" width="68.09%">
+    <img src="docs/screenshots/en/tablet-ipad-portrait.webp" alt="Song list and player on an iPad in portrait and dark mode" width="29.31%">
 </div>
+<img src="docs/screenshots/en/tablet-ipad-landscape.webp" alt="Song list and player on an iPad in landscape and dark mode" width="98%">
 
 #### Foldable
-Closed and open, on an Android foldable and an iPhone Duo.
+Closed and open, on an Android foldable and an iPhone Duo, which is also shown in portrait.
 <div>
-    <img src="docs/screenshots/en/foldable-android-closed.webp" alt="Player on a closed Android foldable" width="30%">
-    <img src="docs/screenshots/en/foldable-android-open.webp" alt="Song list and player on an open Android foldable" width="66%">
+    <img src="docs/screenshots/en/foldable-android-closed.webp" alt="Player on a closed Android foldable" width="30.77%">
+    <img src="docs/screenshots/en/foldable-android-open.webp" alt="Song list and player on an open Android foldable" width="66.63%">
 </div>
 <div>
-    <img src="docs/screenshots/en/foldable-iphone-duo-closed.webp" alt="Player on a closed iPhone Duo in dark mode" width="30%">
-    <img src="docs/screenshots/en/foldable-iphone-duo-open.webp" alt="Song list and player on an open iPhone Duo in dark mode" width="66%">
+    <img src="docs/screenshots/en/foldable-iphone-duo-closed.webp" alt="Player on a closed iPhone Duo in dark mode" width="23.66%">
+    <img src="docs/screenshots/en/foldable-iphone-duo-open.webp" alt="Song list and player on an open iPhone Duo in dark mode" width="48.92%">
+    <img src="docs/screenshots/en/foldable-iphone-duo-portrait.webp" alt="Song list and player on an open iPhone Duo in portrait and dark mode" width="24.22%">
 </div>
 
 #### Home screen widget
 <div>
-    <img src="docs/screenshots/en/widget-android.webp" alt="Widget with the song and its buttons on an Android home screen" width="45%">
-    <img src="docs/screenshots/en/widget-iphone.webp" alt="Widget with the song and its buttons on an iPhone home screen" width="30%">
+    <img src="docs/screenshots/en/widget-android.webp" alt="Widget with the song and its buttons on an Android home screen" width="45.32%">
+    <img src="docs/screenshots/en/widget-iphone.webp" alt="Widget with the song and its buttons on an iPhone home screen" width="29.68%">
 </div>
 
 ### Supported devices
