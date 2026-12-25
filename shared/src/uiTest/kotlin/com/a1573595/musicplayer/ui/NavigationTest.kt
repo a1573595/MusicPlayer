@@ -56,7 +56,7 @@ class NavigationTest {
     }
 
     @Test
-    fun doubleTapOnTheMiniPlayer_opensOnePlayer_andTouchesNothingElse() = appTest { test ->
+    fun doubleTapOnTheMiniPlayer_opensOnePlayer() = appTest { test ->
         mainClock.autoAdvance = false
         doubleTap(bounds(TestTags.MiniPlayer).center)
         mainClock.advanceTimeBy(2_000)

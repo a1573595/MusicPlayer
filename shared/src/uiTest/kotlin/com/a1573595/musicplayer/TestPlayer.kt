@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 internal class TestPlayer(songs: List<Song>? = testSongs(3)) {
     private var library = CompletableDeferred<List<Song>>()
 
-    /** How often the songs were read. */
     var loads = 0
         private set
 
@@ -57,7 +56,6 @@ internal class TestPlayer(songs: List<Song>? = testSongs(3)) {
 }
 
 internal class TestEngine(private val onEvent: (EngineEvent) -> Unit) : PlaybackEngine {
-    /** How often the app asked for the position. */
     var progressReads = 0
         private set
 

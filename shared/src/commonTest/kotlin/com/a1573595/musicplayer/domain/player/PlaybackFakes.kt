@@ -37,6 +37,7 @@ internal class FakePlaybackEngine(
     override var progress: Int = 0,
     private val canPlay: Boolean = true,
     private val missingSongIds: Set<String> = emptySet(),
+    private val positionAtPause: Int? = null,
     private val onPlay: () -> Unit = {}
 ) : PlaybackEngine {
     var openedSong: Song? = null
@@ -68,5 +69,6 @@ internal class FakePlaybackEngine(
 
     override fun pause() {
         pauseCalls++
+        if (positionAtPause != null) progress = positionAtPause
     }
 }

@@ -313,7 +313,7 @@ class PlaybackCoordinatorTest {
 
     @Test
     fun play_whenNothingCanOpen_reportsUnavailableOnce() {
-        val engine = FakePlaybackEngine(missingSongIds = setOf("1", "2", "3"))
+        val engine = FakePlaybackEngine(missingSongIds = setOf("1", "2", "3"), positionAtPause = 12)
         val callbacks = RecordingCallbacks()
         val coordinator = createCoordinator(
             queue = PlaybackQueue(songs = songs),
@@ -324,6 +324,7 @@ class PlaybackCoordinatorTest {
         coordinator.play()
 
         assertEquals(PlaybackState(songs = emptyList()), coordinator.state.value)
+        assertEquals(0, coordinator.progress())
         assertEquals(0, callbacks.startPlaybackCalls)
         assertEquals(1, callbacks.unavailableCalls)
     }

@@ -86,7 +86,7 @@ class SharedTransitionTest {
     }
 
     @Test
-    fun heldGesture_showsTheTitleOnce_andFullyOpaque() = gestureTest {
+    fun heldGesture_keepsTheTitleFullyOpaque() = gestureTest {
         val opaque = strongestContrast(node(TestTags.TrackTitle).image())
         startGesture(0f)
 

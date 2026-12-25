@@ -107,7 +107,7 @@ class PlaySongScreenTest {
 
     @Test
     fun evenLargerFont_shrinksTheDisc_beforeAnyControl() =
-        largeFontKeepsEveryControlWhole(DpSize(600.dp, 480.dp), 3f)
+        largeFontKeepsEveryControlWhole(DpSize(400.dp, 440.dp), 3f, shrinksDisc = true)
 
     @Test
     fun windowTooNarrowForTheDiscBesideTheControls_keepsEveryControlWhole() {
@@ -118,18 +118,22 @@ class PlaySongScreenTest {
         }
     }
 
-    private fun largeFontKeepsEveryControlWhole(size: DpSize, fontScale: Float) {
+    private fun largeFontKeepsEveryControlWhole(size: DpSize, fontScale: Float, shrinksDisc: Boolean = false) {
         val isSideBySide = size.width >= 600.dp
         var normalTime = Rect.Zero
+        var normalDisc = Rect.Zero
         appTest(size = size) {
             if (!isSideBySide) openPlayer()
             normalTime = bounds(TestTags.TrackProgress)
+            normalDisc = bounds(TestTags.PlayerDisc)
         }
         appTest(size = size, fontScale = fontScale) {
             if (!isSideBySide) openPlayer()
 
             assertControlsAreWholeAndInOrder(size)
-            assertTrue(bounds(TestTags.PlayerDisc).bottom <= bounds(TestTags.TrackTitle).top)
+            val disc = bounds(TestTags.PlayerDisc)
+            assertTrue(disc.bottom <= bounds(TestTags.TrackTitle).top)
+            if (shrinksDisc) assertTrue(disc.height < normalDisc.height - 1f, "$disc $normalDisc")
             assertTrue(bounds(TestTags.TrackProgress).height > normalTime.height * fontScale * 0.9f,"the time is cut")
         }
     }

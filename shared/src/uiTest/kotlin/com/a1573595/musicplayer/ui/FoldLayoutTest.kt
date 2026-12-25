@@ -98,14 +98,12 @@ class FoldLayoutTest {
 
     @Test
     fun foldLeftOverFromAnotherWindow_changesNothing() {
-        val window = TestWindow(DpSize(678.dp, 466.dp))
+        val window = TestWindow(DpSize(443.dp, 700.dp))
         appTest(window = window) {
             openPlayer()
             val before = (controls + TestTags.PlayerDisc).map { bounds(it) }
 
-            runOnUiThread {
-                window.fold = Fold(DpRect(182.dp, 0.dp, 222.dp, 669.dp), isVertical = true)
-            }
+            runOnUiThread { window.fold = horizontalFold(780.dp, 820.dp, 443.dp) }
             waitForIdle()
             assertEquals(before, (controls + TestTags.PlayerDisc).map { bounds(it) })
         }
