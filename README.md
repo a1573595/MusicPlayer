@@ -71,7 +71,7 @@ xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build
 ```
 
-You can also open the folder in Android Studio, or `iosApp/iosApp.xcodeproj` in Xcode, and run the app from there. To run it on your own iPhone or iPad, set `DEVELOPMENT_TEAM` in `iosApp/Configuration/Config.xcconfig`.
+You can also open the folder in Android Studio, or `iosApp/iosApp.xcodeproj` in Xcode, and run the app from there. To run it on your own iPhone or iPad, set `DEVELOPMENT_TEAM` in `iosApp/Configuration/Config.xcconfig`. If your Apple account is not the one of this project's owner, also change `APP_BUNDLE_ID` in the same file and the App Group name `group.com.a1573595.musicplayer` in `iosApp/iosApp/iosApp.entitlements`, `iosApp/MusicWidget/MusicWidget.entitlements` and `iosApp/WidgetShared/WidgetState.swift`.
 
 ### Test
 Shared code, on the JVM and an iOS simulator:
@@ -79,7 +79,7 @@ Shared code, on the JVM and an iOS simulator:
 ./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test
 ```
 
-Android, with one emulator or device connected: a phone in portrait or a closed foldable. `SongListActivityTest` fails on a tablet or an open foldable, where the list and the player are side by side and there is no mini player. Remove the app from the device first: Android 7 does not let Gradle install over it, and the build still succeeds without running a single test.
+Android, with one emulator or device connected: a phone in portrait or a closed foldable. `SongListActivityTest` fails on a tablet or an open foldable, where the list and the player are side by side and there is no mini player. **These tests unmount the storage and change the screen size for a moment, so use an emulator and not the phone you use every day.** Remove the app from the device first: Android 7 does not let Gradle install over it, and the build still succeeds without running a single test.
 ```sh
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```

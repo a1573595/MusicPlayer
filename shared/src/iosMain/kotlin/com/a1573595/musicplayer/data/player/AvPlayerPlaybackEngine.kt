@@ -146,7 +146,7 @@ internal class AvPlayerPlaybackEngine(
         onEvent(event)
     }
 
-    /** Unplugging headphones stops the player without telling the app why. */
+    /** Unplugging headphones makes the system pause the player itself. */
     private fun pauseIfSystemStopped() {
         if (!isRunning || avPlayer.rate != 0f) return
 

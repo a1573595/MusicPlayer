@@ -71,7 +71,7 @@ xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath iosApp/build
 ```
 
-也可以用 Android Studio 開啟整個資料夾，或用 Xcode 開啟 `iosApp/iosApp.xcodeproj`，直接執行 app。要在自己的 iPhone 或 iPad 上執行，請在 `iosApp/Configuration/Config.xcconfig` 填入 `DEVELOPMENT_TEAM`。
+也可以用 Android Studio 開啟整個資料夾，或用 Xcode 開啟 `iosApp/iosApp.xcodeproj`，直接執行 app。要在自己的 iPhone 或 iPad 上執行，請在 `iosApp/Configuration/Config.xcconfig` 填入 `DEVELOPMENT_TEAM`。如果您的 Apple 帳號不是這個專案擁有者的，還要改同一個檔案裡的 `APP_BUNDLE_ID`，以及 `iosApp/iosApp/iosApp.entitlements`、`iosApp/MusicWidget/MusicWidget.entitlements`、`iosApp/WidgetShared/WidgetState.swift` 裡的 App Group 名稱 `group.com.a1573595.musicplayer`。
 
 ### 測試
 共用程式碼，在 JVM 與 iOS 模擬器上執行：
@@ -79,7 +79,7 @@ xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
 ./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test
 ```
 
-Android，需要連接一台模擬器或裝置：直向的手機，或闔上的折疊機。平板與打開的折疊機會左右並排顯示清單與播放畫面，沒有迷你播放器，`SongListActivityTest` 會失敗。請先從裝置移除這個 app：Android 7 不允許 Gradle 直接覆蓋安裝，這時一項測試都沒有執行，建置仍會顯示成功。
+Android，需要連接一台模擬器或裝置：直向的手機，或闔上的折疊機。平板與打開的折疊機會左右並排顯示清單與播放畫面，沒有迷你播放器，`SongListActivityTest` 會失敗。**這些測試會暫時卸載儲存空間並改變螢幕尺寸，請用模擬器執行，不要用日常使用的手機。** 請先從裝置移除這個 app：Android 7 不允許 Gradle 直接覆蓋安裝，這時一項測試都沒有執行，建置仍會顯示成功。
 ```sh
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest
 ```
