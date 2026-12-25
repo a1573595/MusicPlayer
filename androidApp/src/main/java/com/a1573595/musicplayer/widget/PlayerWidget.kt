@@ -41,7 +41,7 @@ private const val TwoLines = 2 * 1.45f
 /** Larger text leaves no room for the title beside or above the buttons. */
 private const val MaxFontScale = 1.3f
 
-/** Android stops the app when a broadcast takes 10 seconds. */
+/** Android stops the app when a broadcast in the background, such as a widget update, takes 60 seconds. */
 private const val MaxReadingMillis = 8_000L
 
 class PlayerWidget : AppWidgetProvider() {

@@ -2,14 +2,19 @@ package com.a1573595.musicplayer.data.player
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Parcel
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.a1573595.musicplayer.E2E_WAIT_TIMEOUT_MILLIS
 import com.a1573595.musicplayer.R
 import com.a1573595.musicplayer.domain.song.Song
 import org.junit.Assert.assertEquals
@@ -17,6 +22,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 private val EnglishLanguages = listOf("en-US", "ja-JP")
 private val ChineseLanguages = listOf("zh-TW", "zh-CN", "zh-HK")
@@ -35,6 +42,42 @@ class PlaybackNotificationFactoryTest {
         for (language in ChineseLanguages) {
             assertButtons(language, isPlaying = false, listOf("上一首", "播放", "下一首", "關閉播放器"))
             assertButtons(language, isPlaying = true, listOf("上一首", "暫停", "下一首", "關閉播放器"))
+        }
+    }
+
+    /** The system still shows the old buttons for a moment after an update. */
+    @Test
+    fun buttons_workAfterTheNotificationIsUpdated() {
+        val factory = PlaybackNotificationFactory(context)
+        val actions = mapOf(
+            R.id.img_previous to PlayerService.NOTIFICATION_PREVIOUS,
+            R.id.img_play to PlayerService.NOTIFICATION_PLAY,
+            R.id.img_next to PlayerService.NOTIFICATION_NEXT,
+            R.id.img_cancel to PlayerService.NOTIFICATION_CANCEL
+        )
+        val received = LinkedBlockingQueue<String>()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = received.put(intent.action)
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter().apply { actions.values.forEach(::addAction) },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        try {
+            val content = drawnBySystem(factory.create(song, isPlaying = true))
+            factory.create(song, isPlaying = false)
+
+            for ((button, action) in actions) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    content.findViewById<View>(button).performClick()
+                }
+                assertEquals(action, received.poll(E2E_WAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+            }
+        } finally {
+            context.unregisterReceiver(receiver)
         }
     }
 
@@ -62,16 +105,18 @@ class PlaybackNotificationFactoryTest {
     }
 
     private fun assertButtons(language: String, isPlaying: Boolean, expected: List<String>) {
-        // The system draws the notification, in its own language.
-        val system = localized("fr-FR")
-        @Suppress("DEPRECATION")
-        val content = PlaybackNotificationFactory(localized(language)).create(song, isPlaying)
-            .bigContentView
-            .apply(system, FrameLayout(system))
+        val content = drawnBySystem(PlaybackNotificationFactory(localized(language)).create(song, isPlaying))
 
         val descriptions = listOf(R.id.img_previous, R.id.img_play, R.id.img_next, R.id.img_cancel)
             .map { content.findViewById<View>(it).contentDescription?.toString() }
         assertEquals(language, expected, descriptions)
+    }
+
+    /** The system draws the notification, in its own language. */
+    private fun drawnBySystem(notification: Notification): View {
+        val system = localized("fr-FR")
+        @Suppress("DEPRECATION")
+        return notification.bigContentView.apply(system, FrameLayout(system))
     }
 
     private fun assertChannel(language: String, name: String, description: String) {

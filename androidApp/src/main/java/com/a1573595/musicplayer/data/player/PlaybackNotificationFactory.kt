@@ -76,7 +76,7 @@ class PlaybackNotificationFactory(
             context,
             PlayerService.BROADCAST_ID_MUSIC,
             Intent(action).setPackage(context.packageName),
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 }
